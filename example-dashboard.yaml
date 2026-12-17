@@ -10,7 +10,6 @@ views:
         cards:
           - type: custom:pd-clock-card
             show_greeting: true
-            color: indigo
           - type: custom:pd-weather-card
             entity: weather.home
           - type: custom:pd-calendar-card
@@ -40,14 +39,11 @@ views:
                 entity: light.kitchen
               - type: custom:pd-button-card
                 entity: switch.coffee_maker
-                color: orange
               - type: custom:pd-button-card
                 entity: scene.movie_night
-                color: purple
           - type: custom:pd-glance-card
             entities: [binary_sensor.front_door, lock.front_door, sensor.living_room_temperature, person.todd]
           - type: custom:pd-sensor-card
             entity: sensor.living_room_temperature
-            color: teal
           - type: custom:pd-alarm-card
             entity: alarm_control_panel.home

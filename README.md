@@ -2,7 +2,8 @@
 
 28 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
-the same appearance options.
+the same appearance options. Colors come from your theme and from the entity itself
+(light color, weather condition, thermostat mode); there are no color pickers.
 
 ## Install
 
@@ -19,12 +20,7 @@ Requires a current HA release (2024.8+ recommended) and a browser from 2023 or n
 
 | Option | What it does |
 | --- | --- |
-| `color` | Accent color from the theme palette (`red`, `teal`, `amber`, ...) |
-| `custom_color` | Any color, e.g. `[255,120,0]` or `"#ff7800"`. Wins over `color` |
-| `background` | Card background (defaults to your theme card color) |
-| `text_color` | Main text color |
-| `variant` | `soft` (default tint), `solid` (filled when active) or `outline` |
-| `active_text_color` | Text color on a `solid` active card (default white) |
+| `variant` | `soft` (default tint), `solid` (filled when active) or `outline` (cards with an on/off state) |
 | `size` | `compact`, `regular` (default) or `large` scales type and touch targets |
 | `radius` | Corner radius in px (default 24) |
 | `tap_action` / `hold_action` / `double_tap_action` | Standard HA actions. Default: toggle for switchable things, more-info otherwise; hold opens more-info |
@@ -41,14 +37,14 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Button | `pd-button-card` |
 | Entity | `pd-entity-card` |
 | Sensor | `pd-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
-| Gauge | `pd-gauge-card` (`min`, `max`, `severity`, `show_segments`) |
+| Gauge | `pd-gauge-card` (`min`, `max`, `severity` thresholds with colors, `show_segments`) |
 | Glance | `pd-glance-card` (`columns`) |
 | Entities | `pd-entities-card` (`show_header_toggle`, `max_height`, section/divider rows) |
 | Entity filter | `pd-filter-card` (`domain` or `entities`, `state_filter`, `invert`) |
 | Heading | `pd-heading-card` (`badges`) |
 | Grid, Horizontal stack, Vertical stack | `pd-grid-card` (`mode: grid / vertical / horizontal`, `columns`, `gap`, `cards`) |
 | Light | `pd-light-card` (`colors` swatch list) |
-| Thermostat | `pd-thermostat-card` (`step`, `show_presets`) |
+| Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 4 rows and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
 | Humidifier | `pd-humidifier-card` |
 | Media control | `pd-media-card` |
 | Alarm panel | `pd-alarm-card` (`modes`, `show_keypad`, optional `code`) |
@@ -56,7 +52,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`) |
 | History graph, Statistics graph | `pd-history-card` |
 | Statistic | `pd-statistic-card` (`stat_type`, `period`) |
-| Calendar | `pd-calendar-card` (agenda; per-calendar `color`) |
+| Calendar | `pd-calendar-card` (agenda) |
 | To-do list, Shopping list | `pd-todo-card` |
 | Logbook | `pd-logbook-card` |
 | Markdown | `pd-markdown-card` (templates supported) |

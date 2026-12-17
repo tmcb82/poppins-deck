@@ -103,13 +103,12 @@ let UID = 0;
 
 /* ---- editor schema pieces ---- */
 const L = {
-  entity: 'Entity', entities: 'Entities', name: 'Name', icon: 'Icon', title: 'Title', subtitle: 'Subtitle', color: 'Accent color', custom_color: 'Custom accent color',
-  background: 'Card background', text_color: 'Text color', active_text_color: 'Text color when active', size: 'Size', variant: 'Style', radius: 'Corner radius (px)',
+  entity: 'Entity', entities: 'Entities', name: 'Name', icon: 'Icon', title: 'Title', subtitle: 'Subtitle', size: 'Size', variant: 'Style', radius: 'Corner radius (px)',
   tap_action: 'Tap action', hold_action: 'Hold action', double_tap_action: 'Double tap action', show_name: 'Show name', show_state: 'Show state', show_icon: 'Show icon',
   show_slider: 'Show slider', secondary_attribute: 'Secondary attribute', show_last_changed: 'Show last changed', unit: 'Unit override', hours: 'Hours of history',
   show_range: 'Show min / max', graph: 'Graph style', min: 'Minimum', max: 'Maximum', show_segments: 'Show colored segments', columns: 'Columns', gap: 'Gap (px)', mode: 'Layout',
   show_header_toggle: 'Show header toggle', max_height: 'Max height (px)', state_filter: 'Show when state is', domain: 'Domain (auto-list)', empty_text: 'Text when empty',
-  step: 'Step', show_presets: 'Show presets', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
+  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
   show_source: 'Show source picker', show_volume: 'Show volume', format: 'Time format', show_seconds: 'Show seconds', show_date: 'Show date', show_greeting: 'Show greeting',
   greeting: 'Greeting text', timezone: 'Time zone', align: 'Alignment', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
@@ -120,7 +119,7 @@ const L = {
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
 const H = {
-  custom_color: 'Overrides the accent color above with any color', background: 'Leave empty to use the theme card color', state_filter: 'Comma-separated states, e.g. on, home',
+  state_filter: 'Comma-separated states, e.g. on, home',
   tap_action: 'Leave on default for the smartest behavior', content: 'Markdown. Templates like {{ states("sensor.x") }} work.', secondary_attribute: 'Shown instead of the state text',
   entities: 'For per-row names or icons, switch to the code editor'
 };
@@ -128,16 +127,14 @@ const OPT = (...a) => ({ select: { mode: 'dropdown', options: a.map(x => (typeof
 const BOOL = { boolean: {} }, TEXT = { text: {} }, NUMB = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } });
 const appearance = variant => ({
   name: 'appearance', type: 'expandable', flatten: true, title: 'Appearance', icon: 'mdi:palette', schema: [
-    { name: 'color', selector: { ui_color: {} } }, { name: 'custom_color', selector: { color_rgb: {} } },
-    { name: 'background', selector: { color_rgb: {} } }, { name: 'text_color', selector: { color_rgb: {} } },
-    ...(variant ? [{ name: 'variant', selector: OPT('soft', 'solid', 'outline') }, { name: 'active_text_color', selector: { color_rgb: {} } }] : []),
+    ...(variant ? [{ name: 'variant', selector: OPT('soft', 'solid', 'outline') }] : []),
     { name: 'size', selector: OPT('compact', 'regular', 'large') }, { name: 'radius', selector: NUMB(0, 40) }]
 });
 const actionsForm = { name: 'actions', type: 'expandable', flatten: true, title: 'Actions', icon: 'mdi:gesture-tap', schema: [{ name: 'tap_action', selector: { ui_action: {} } }, { name: 'hold_action', selector: { ui_action: {} } }, { name: 'double_tap_action', selector: { ui_action: {} } }] };
 
 /* ---- shared CSS ---- */
 const BASE_CSS = `
-:host{display:block;--pd-fg:var(--primary-text-color);--pd-on:#fff;--pd-s:1;font-family:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+:host{display:block;height:100%;--pd-fg:var(--primary-text-color);--pd-on:#fff;--pd-s:1;font-family:'Poppins',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 *{box-sizing:border-box;font-family:inherit;-webkit-tap-highlight-color:transparent}
 ha-card{--pd-mut:color-mix(in srgb,var(--pd-fg) 60%,transparent);--pd-line:color-mix(in srgb,var(--pd-fg) 10%,transparent);--pd-soft:color-mix(in srgb,var(--pd-fg) 8%,transparent);display:block;height:100%;position:relative;overflow:hidden;container-type:inline-size;color:var(--pd-fg);background-color:var(--pd-bg,var(--ha-card-background,var(--card-background-color,#1f1f23)));border-radius:var(--pd-radius,24px);border:1px solid var(--pd-line);box-shadow:none;transition:background-color .3s,color .3s}
 ha-card.flat{background:transparent;border-color:transparent}
@@ -229,11 +226,10 @@ class PDCard extends HTMLElement {
     this._sigv = sig; this._render();
   }
   _vars() {
-    const c = this._cfg, st = this.style, set = (k, v) => (v ? st.setProperty(k, v) : st.removeProperty(k));
-    set('--pd-accent', css(c.custom_color) || css(c.color) || (this._accent && this._accent()) || 'var(--primary-color)');
-    set('--pd-bg', css(c.background)); set('--pd-fg', css(c.text_color)); set('--pd-on', css(c.active_text_color));
+    const c = this._cfg, st = this.style;
+    st.setProperty('--pd-accent', (this._accent && this._accent()) || 'var(--primary-color)');
     st.setProperty('--pd-s', { compact: 0.88, regular: 1, large: 1.14 }[c.size] || 1);
-    set('--pd-radius', c.radius != null && c.radius !== '' ? c.radius + 'px' : null);
+    if (c.radius != null && c.radius !== '') st.setProperty('--pd-radius', c.radius + 'px'); else st.removeProperty('--pd-radius');
   }
   _render() {
     if (!this._cfg || !this._h) return; this._vars();
@@ -546,29 +542,48 @@ class PDLight extends PDCard {
 
 /* ================= Thermostat ================= */
 const HVAC_ICON = { off: 'mdi:power', heat: 'mdi:fire', cool: 'mdi:snowflake', heat_cool: 'mdi:sun-snowflake-variant', auto: 'mdi:thermostat-auto', dry: 'mdi:water-percent', fan_only: 'mdi:fan' };
+/* the card color follows the selected mode, not whether the system is running */
+const HVAC_COLOR = { heat: 'var(--deep-orange-color,#ff5722)', cool: 'var(--blue-color,#2196f3)', heat_cool: 'var(--purple-color,#9c27b0)', auto: 'var(--green-color,#4caf50)', dry: 'var(--amber-color,#ffc107)', fan_only: 'var(--teal-color,#009688)' };
 class PDThermostat extends PDCard {
-  static need = 'entity'; static doms = ['climate']; static cols = 6; static size = 4; static noVariant = true;
-  static defaults = { show_presets: false };
-  static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'climate' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(0.1, 5, 0.1) }, { name: 'show_presets', selector: BOOL }];
-  static css = STEP_CSS + '.big2{display:flex;justify-content:center;gap:calc(26px*var(--pd-s));margin:calc(12px*var(--pd-s)) 0 4px;flex-wrap:wrap}.foot{display:flex;justify-content:center;gap:calc(16px*var(--pd-s));margin-top:calc(8px*var(--pd-s))}.pre{margin-top:calc(10px*var(--pd-s))}';
+  static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true;
+  static defaults = { show_modes: true, show_presets: false };
+  static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'climate' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(0.1, 5, 0.1) }, { name: 'show_modes', selector: BOOL }, { name: 'show_presets', selector: BOOL }];
+  static css = STEP_CSS + '.th{height:100%;display:flex;flex-direction:column;gap:calc(10px*var(--pd-s));overflow:auto;scrollbar-width:none}.th .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.th .big2{display:flex;justify-content:center;gap:calc(22px*var(--pd-s));margin:0}.th .tv{font-size:calc(46px*var(--pd-s))}.th .tv.offl{color:var(--pd-mut)}.th .btn.rd{width:calc(48px*var(--pd-s));height:calc(48px*var(--pd-s))}.th .dual .tv{font-size:calc(34px*var(--pd-s));min-width:calc(70px*var(--pd-s))}.th .dual .btn.rd{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s))}.th .modes{margin:0}.th .modes .btn{min-height:calc(50px*var(--pd-s))}.th .chips.pre{margin:0}ha-card.hc{background-image:linear-gradient(135deg,color-mix(in srgb,var(--deep-orange-color,#ff5722) 24%,transparent),transparent 48%,transparent 52%,color-mix(in srgb,var(--blue-color,#2196f3) 24%,transparent))}';
+  getGridOptions() { return { columns: 12, rows: 4, min_columns: 3, min_rows: 2 }; }
   _s() { return this._h.states[this._cfg.entity]; }
-  _cls() { const s = this._s(); return s && s.state !== 'off' && s.state !== 'unavailable' ? 'on' : ''; }
-  _accent() {
-    const s = this._s(); if (!s) return null; const act = s.attributes.hvac_action;
-    if (act === 'heating' || (!act && s.state === 'heat')) return 'var(--deep-orange-color,#ff5722)';
-    if (act === 'cooling' || (!act && s.state === 'cool')) return 'var(--blue-color,#2196f3)';
-    return s.state === 'off' ? 'var(--disabled-color,#9e9e9e)' : null;
-  }
+  _cls() { const s = this._s(); if (!s || s.state === 'off' || s.state === 'unavailable') return ''; return s.state === 'heat_cool' ? 'on hc' : 'on'; }
+  _accent() { const s = this._s(); return (s && HVAC_COLOR[s.state]) || 'var(--disabled-color,#9e9e9e)'; }
   _step(a) { const u = this._h.config.unit_system.temperature; return this._cfg.step || a.target_temp_step || (u === '°C' ? 0.5 : 1); }
   _body() {
     const c = this._cfg, h = this._h, s = this._s(); if (!s) return missing(c.entity);
     const a = s.attributes, u = h.config.unit_system.temperature, step = this._step(a), dual = a.temperature == null && a.target_temp_low != null && a.target_temp_high != null;
     const val = k => (this._pv && this._pv[k] != null ? this._pv[k] : a[k]), f = v => (v == null ? '—' : (+v).toFixed(step < 1 ? 1 : 0));
-    const act = a.hvac_action ? cap(a.hvac_action) : fmt(h, s), cur = a.current_temperature != null ? `${f(a.current_temperature)}${u}` : '', hum = a.current_humidity != null ? `${Math.round(a.current_humidity)}%` : '';
-    const modes = (a.hvac_modes || []).map(m => `<button class="btn ${s.state === m ? 'sel' : ''}" data-do="mode" data-m="${m}">${mi(HVAC_ICON[m] || 'mdi:thermostat')}<span>${esc(h.localize ? h.localize('component.climate.entity_component._.state.' + m) || cap(m) : cap(m))}</span></button>`).join('');
+    const act = a.hvac_action ? cap(a.hvac_action) : fmt(h, s), cur = a.current_temperature != null ? `Now ${f(a.current_temperature)}${u}` : '', hum = a.current_humidity != null ? `${Math.round(a.current_humidity)}%` : '';
+    const sub = [act, cur, hum].filter(Boolean).join(' · ');
+    const modes = c.show_modes ? `<div class="modes">${(a.hvac_modes || []).map(m => `<button class="btn ${s.state === m ? 'sel' : ''}" data-do="mode" data-m="${m}" style="${s.state === m && HVAC_COLOR[m] ? `background:${HVAC_COLOR[m]};color:#fff` : ''}">${mi(HVAC_ICON[m] || 'mdi:thermostat')}<span>${esc(h.localize ? h.localize('component.climate.entity_component._.state.' + m) || cap(m) : cap(m))}</span></button>`).join('')}</div>` : '';
     const presets = c.show_presets && a.preset_modes ? `<div class="chips pre">${a.preset_modes.map(p => `<button class="btn sm ${a.preset_mode === p ? 'sel' : ''}" data-do="preset" data-m="${esc(p)}">${esc(cap(p))}</button>`).join('')}</div>` : '';
-    const ctrl = s.state === 'off' ? '' : dual ? `<div class="big2">${stepBtns('target_temp_low', f(val('target_temp_low')), u, 'Heat to')}${stepBtns('target_temp_high', f(val('target_temp_high')), u, 'Cool to')}</div>` : a.temperature != null ? `<div class="big2">${stepBtns('temperature', f(val('temperature')), u)}</div>` : '';
-    return `<div class="pad"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${c.icon ? mi(c.icon) : mi(s.state === 'off' ? 'mdi:thermostat-off' : 'mdi:thermostat')}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 ell">${esc(act)}</div></div><button class="btn rd" style="width:calc(44px*var(--pd-s));height:calc(44px*var(--pd-s))" data-do="pwr" data-stop aria-label="Power">${mi('mdi:power')}</button></div>${ctrl}<div class="foot t2">${cur ? `<span>${mi('mdi:thermometer')} Now ${cur}</span>` : ''}${hum ? `<span>${mi('mdi:water-percent')} ${hum}</span>` : ''}</div><div class="modes">${modes}</div>${presets}</div>`;
+    const ctrl = s.state === 'off' ? `<div class="tv offl">Off</div>` : dual ? `<div class="big2 dual">${stepBtns('target_temp_low', f(val('target_temp_low')), u, 'Heat to')}${stepBtns('target_temp_high', f(val('target_temp_high')), u, 'Cool to')}</div>` : a.temperature != null ? `<div class="big2">${stepBtns('temperature', f(val('temperature')), u)}</div>` : '';
+    return `<div class="pad th"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${c.icon ? mi(c.icon) : mi(s.state === 'off' ? 'mdi:thermostat-off' : 'mdi:thermostat')}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 ell">${esc(sub)}</div></div></div><div class="mid">${ctrl}</div>${modes}${presets}</div>`;
+  }
+  /* ---- dynamic fit: scale the content so it fills whatever grid cell the card is given ---- */
+  _onStart() { if (typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(() => this._fit()); this._ro.observe(this); } }
+  _onStop() { if (this._ro) { this._ro.disconnect(); this._ro = null; } }
+  _post() { this._fit(); }
+  _fit() {
+    if (this._fitting || !this._card) return; const wrap = this._card.querySelector('.th'); if (!wrap) return;
+    this._fitting = true;
+    try {
+      const base = { compact: 0.88, regular: 1, large: 1.14 }[this._cfg.size] || 1, st = this.style;
+      st.setProperty('--pd-s', base);
+      const H = this.clientHeight, W = this.clientWidth; if (!H || !W) return;
+      wrap.style.height = 'auto'; const nat = wrap.offsetHeight; wrap.style.height = '';
+      let f = nat > 0 ? (H - 2) / nat : 1;
+      const row = wrap.querySelector('.big2');
+      if (row) { const kids = [...row.children], need = kids.reduce((x, k) => x + k.offsetWidth, 0) + (kids.length - 1) * 22 * base, pad = 2 * 16 * base + 2; if (need > 0) f = Math.min(f, (W - pad) / need); }
+      f = clamp(f, 0.6, 1.5); if (Math.abs(f - 1) < 0.03) f = 1;
+      st.setProperty('--pd-s', +(base * f).toFixed(3));
+      if (wrap.scrollHeight > wrap.clientHeight + 1 && wrap.clientHeight > 0) st.setProperty('--pd-s', +(base * f * clamp(wrap.clientHeight / wrap.scrollHeight, 0.6, 1)).toFixed(3));
+    } finally { this._fitting = false; }
   }
   _bump(k, d) {
     const h = this._h, s = this._s(), a = s.attributes, step = this._step(a), cur = num(this._pv && this._pv[k] != null ? this._pv[k] : a[k]);
@@ -581,11 +596,10 @@ class PDThermostat extends PDCard {
     }, 700);
   }
   _do(n, el) {
-    const h = this._h, id = this._cfg.entity, s = this._s();
+    const h = this._h, id = this._cfg.entity;
     if (n === 'up') this._bump(el.dataset.t, 1); else if (n === 'dn') this._bump(el.dataset.t, -1);
     else if (n === 'mode') h.callService('climate', 'set_hvac_mode', { entity_id: id, hvac_mode: el.dataset.m });
     else if (n === 'preset') h.callService('climate', 'set_preset_mode', { entity_id: id, preset_mode: el.dataset.m });
-    else if (n === 'pwr') h.callService('climate', s.state === 'off' ? 'turn_on' : 'turn_off', { entity_id: id });
   }
 }
 
@@ -748,7 +762,7 @@ class PDHistory extends PDCard {
   _onStart() { watchWidth(this); this._load(); this._iv = setInterval(() => this._load(), 300000); }
   _onStop() { clearInterval(this._iv); }
   async _load() { try { this._data = await history(this._h, this._ents(), this._cfg.hours); this._render(); } catch (e) { console.warn('pd-history', e); } }
-  _col(i) { const c = this._cfg.colors; return css(c && c[i]) || PAL[i % PAL.length]; }
+  _col(i) { return PAL[i % PAL.length]; }
   _body() {
     const c = this._cfg, h = this._h, ids = this._ents(), W = this._w || 420, Hh = c.height, pl = 40, pr = 8, pt = 8, pb = 22, t1 = Date.now(), t0 = t1 - c.hours * 3600e3;
     const legend = ids.map((id, i) => { const s = h.states[id]; return s ? `<span><i style="background:${this._col(i)}"></i>${esc(norm((c.entities || [])[i]).name || nm(s, id))} <b>${esc(fmt(h, s))}</b></span>` : ''; }).join('');
@@ -819,7 +833,7 @@ class PDCalendar extends PDCard {
   async _load() {
     const c = this._cfg, a = new Date(); a.setHours(0, 0, 0, 0); const b = new Date(+a + c.days * 864e5), out = [];
     await Promise.all((c.entities || []).map(norm).map(async (r, i) => {
-      try { const ev = await this._h.callApi('GET', `calendars/${r.entity}?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}`); ev.forEach(e => { const allDay = !!e.start.date, s = allDay ? new Date(e.start.date + 'T00:00:00') : new Date(e.start.dateTime), en = allDay ? new Date(e.end.date + 'T00:00:00') : new Date(e.end.dateTime); out.push({ s, en, allDay, t: e.summary, loc: e.location, col: css(r.color) || PAL[(i + 1) % PAL.length] }); }); } catch (x) { console.warn('pd-calendar', r.entity, x); }
+      try { const ev = await this._h.callApi('GET', `calendars/${r.entity}?start=${encodeURIComponent(a.toISOString())}&end=${encodeURIComponent(b.toISOString())}`); ev.forEach(e => { const allDay = !!e.start.date, s = allDay ? new Date(e.start.date + 'T00:00:00') : new Date(e.start.dateTime), en = allDay ? new Date(e.end.date + 'T00:00:00') : new Date(e.end.dateTime); out.push({ s, en, allDay, t: e.summary, loc: e.location, col: PAL[(i + 1) % PAL.length] }); }); } catch (x) { console.warn('pd-calendar', r.entity, x); }
     }));
     out.sort((x, y) => x.s - y.s); this._ev = out; this._render();
   }
