@@ -32,15 +32,12 @@ views:
           - type: custom:pd-heading-card
             title: Quick controls
             icon: mdi:flash
-          - type: custom:pd-grid-card
-            columns: 3
-            cards:
-              - type: custom:pd-button-card
-                entity: light.kitchen
-              - type: custom:pd-button-card
-                entity: switch.coffee_maker
-              - type: custom:pd-button-card
-                entity: scene.movie_night
+          - type: custom:pd-button-card
+            entity: light.kitchen
+          - type: custom:pd-button-card
+            entity: switch.coffee_maker
+          - type: custom:pd-button-card
+            entity: scene.movie_night
           - type: custom:pd-glance-card
             entities: [binary_sensor.front_door, lock.front_door, sensor.living_room_temperature, person.todd]
           - type: custom:pd-sensor-card

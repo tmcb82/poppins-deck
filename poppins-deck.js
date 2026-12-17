@@ -174,6 +174,12 @@ ha-card.v-outline.on{background-image:none;border:2px solid var(--pd-accent)}
 .chip.on{background:color-mix(in srgb,var(--pd-accent) 22%,transparent);color:var(--pd-accent)}
 .chip.warn{background:color-mix(in srgb,var(--red-color,#f44336) 22%,transparent);color:var(--red-color,#f44336)}
 .scroll{overflow:auto;scrollbar-width:thin}
+.fit{height:100%;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
+.fit>*{flex-shrink:0}
+.fl{height:100%;display:flex;flex-direction:column;min-height:0}
+.fl>.scroll{flex:1 1 auto;min-height:0}
+.fl>*{flex-shrink:0}.fl>.scroll{flex-shrink:1}
+ha-card.fr{display:flex;flex-direction:column}
 .empty{padding:calc(24px*var(--pd-s)) 0;text-align:center;color:var(--pd-mut);font-size:calc(13px*var(--pd-s))}
 .sec{padding:calc(12px*var(--pd-s)) 0 4px;font-size:calc(12px*var(--pd-s));font-weight:600;color:var(--pd-mut)}
 .div{height:1px;background:var(--pd-line);margin:6px 0}
@@ -202,19 +208,20 @@ class PDCard extends HTMLElement {
     r.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-do]'); if (b && !b.disabled) { if (navigator.vibrate) navigator.vibrate(8); this._do(b.dataset.do, b, e); } });
   }
   static get defaults() { return {}; }
+  static fit = false; static fitMin = 0.7; static fitMax = 1.25; static fl = false; static fr = false;
   setConfig(c) {
     if (!c || typeof c !== 'object') throw new Error('Invalid configuration');
     const n = { ...this.constructor.defaults, ...c };
     if (this.constructor.need && !n[this.constructor.need]) throw new Error(`Please define "${this.constructor.need}"`);
-    this._stopAll(); this._cfg = n; this._sigv = null; this._card = null; this.shadowRoot.innerHTML = '';
+    this._stopAll(); this._cfg = n; this._sigv = null; this._card = null; this._busy = false; this._pend = false; this.shadowRoot.innerHTML = '';
     if (this._setup) this._setup(); this._update(true);
   }
   set hass(h) { this._h = h; this._update(false); }
   get hass() { return this._h; }
   connectedCallback() { this._conn = true; this._start(); }
   disconnectedCallback() { this._conn = false; this._stopAll(); }
-  _start() { if (this._started || !this._h || !this._cfg || !this._conn) return; this._started = true; if (this._onStart) this._onStart(); }
-  _stopAll() { if (this._started) { this._started = false; if (this._onStop) this._onStop(); } }
+  _start() { if (this._started || !this._h || !this._cfg || !this._conn) return; this._started = true; if (this.constructor.fit && typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(() => this._fit()); this._ro.observe(this); } if (this._onStart) this._onStart(); }
+  _stopAll() { if (this._started) { this._started = false; if (this._ro) { this._ro.disconnect(); this._ro = null; } if (this._fro) { this._fro.disconnect(); this._fro = null; this._fel = null; } if (this._onStop) this._onStop(); } }
   _ents() { return this._cfg.entity ? [this._cfg.entity] : []; }
   _update(force) {
     if (!this._h || !this._cfg) return;
@@ -238,11 +245,42 @@ class PDCard extends HTMLElement {
       this._card = this.shadowRoot.querySelector('ha-card');
     }
     const sc = this._card.querySelector('.scroll'), top = sc ? sc.scrollTop : 0;
-    this._card.className = [this._cls ? this._cls() : '', 'v-' + (this._cfg.variant || 'soft'), this._cfg.card === false ? 'flat' : ''].join(' ');
+    const C = this.constructor; this._card.className = [this._cls ? this._cls() : '', 'v-' + (this._cfg.variant || 'soft'), this._cfg.card === false ? 'flat' : '', C.fr ? 'fr' : ''].join(' ');
     this._card.innerHTML = this._body();
     const sc2 = this._card.querySelector('.scroll'); if (sc2) sc2.scrollTop = top;
     this._card.querySelectorAll('ha-state-icon[data-i]').forEach(el => { el.hass = this._h; el.stateObj = this._h.states[el.dataset.i]; });
+    const root = Array.from(this._card.children).find(e => e.classList.contains('pad'));
+    if (root) { if (C.fit) root.classList.add('fit'); if (C.fl) root.classList.add('fl'); }
     if (this._post) this._post();
+    this._fit(); this._watchFill();
+  }
+  /* ---- fit the grid cell: scale content to the cell, or measure a fill box for charts / maps ---- */
+  _fit() {
+    const C = this.constructor; if (!C.fit || this._fitting || !this._card) return;
+    const root = Array.from(this._card.children).find(e => e.classList.contains('fit')); if (!root) return;
+    this._fitting = true;
+    try {
+      const base = { compact: 0.88, regular: 1, large: 1.14 }[this._cfg.size] || 1, st = this.style; st.setProperty('--pd-s', base);
+      const H = this.clientHeight, W = this.clientWidth; if (!H || !W) return;
+      root.style.height = 'auto'; const nat = root.offsetHeight; root.style.height = '';
+      let f = nat > 0 ? (H - 2) / nat : 1; f = clamp(f, C.fitMin, C.fitMax); if (Math.abs(f - 1) < 0.03) f = 1;
+      st.setProperty('--pd-s', +(base * f).toFixed(3));
+      let g = 1;
+      if (root.clientHeight > 0 && root.scrollHeight > root.clientHeight + 1) g = Math.min(g, root.clientHeight / root.scrollHeight);
+      if (root.clientWidth > 0 && root.scrollWidth > root.clientWidth + 1) g = Math.min(g, root.clientWidth / root.scrollWidth);
+      if (g < 1) st.setProperty('--pd-s', +(base * Math.max(0.6, f * g)).toFixed(3));
+    } finally { this._fitting = false; }
+  }
+  _watchFill() {
+    const el = this._card && this._card.querySelector('[data-fill]'); if (!el) return;
+    if (!this._fro && typeof ResizeObserver !== 'undefined') this._fro = new ResizeObserver(() => this._chkFill());
+    if (this._fro && this._fel !== el) { this._fro.disconnect(); this._fro.observe(el); this._fel = el; }
+    this._chkFill();
+  }
+  _chkFill() {
+    const el = this._card && this._card.querySelector('[data-fill]'); if (!el || this._rf) return;
+    const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+    if (Math.abs(w - (this._fw || 0)) > 3 || Math.abs(h - (this._fh || 0)) > 3) { this._fw = w; this._fh = h; this._rf = true; try { this._render(); } finally { this._rf = false; } }
   }
   /* ---- actions ---- */
   _actions(el) {
@@ -281,7 +319,7 @@ class PDCard extends HTMLElement {
   }
   _do(name, el) { if (name === 'tg' && el.dataset.e) toggleEnt(this._h, el.dataset.e); }
   getCardSize() { return this.constructor.size || 2; }
-  getGridOptions() { return { columns: this.constructor.cols ?? 6, min_columns: 3, rows: 'auto' }; }
+  getGridOptions() { const C = this.constructor; return { columns: C.cols ?? 12, min_columns: C.minCols ?? 3, min_rows: C.minRows ?? 1, rows: (this._gridRows && this._h && this._cfg ? this._gridRows() : C.rows) ?? 'auto' }; }
   static getConfigForm() {
     const C = this;
     return { schema: [...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])], computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
@@ -291,7 +329,7 @@ class PDCard extends HTMLElement {
 
 /* ================= Tile ================= */
 class PDTile extends PDCard {
-  static need = 'entity'; static doms = ['light', 'switch', 'fan']; static size = 2;
+  static need = 'entity'; static doms = ['light', 'switch', 'fan']; static size = 2; static cols = 6; static rows = 2; static minCols = 4; static fit = true;
   static defaults = { show_state: true, show_slider: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'secondary_attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }, { name: 'show_state', selector: BOOL }, { name: 'show_slider', selector: BOOL }];
@@ -299,6 +337,7 @@ class PDTile extends PDCard {
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { return isActive(this._s()) ? 'on' : ''; }
   _accent() { return lightColor(this._s()); }
+  _gridRows() { const s = this._s(); return this._cfg.show_slider && s && this._sl(s) ? 3 : 2; }
   _sl(s) {
     const d = dom(s.entity_id), a = s.attributes;
     if (d === 'light' && (a.supported_color_modes || []).some(m => m !== 'onoff')) return { v: s.state === 'on' ? Math.round((a.brightness || 0) / 2.55) : 0, svc: v => ['light', 'turn_on', { brightness_pct: v }] };
@@ -317,11 +356,11 @@ class PDTile extends PDCard {
 
 /* ================= Button ================= */
 class PDButton extends PDCard {
-  static need = 'entity'; static doms = ['light', 'switch', 'scene', 'script']; static cols = 3; static size = 2;
+  static need = 'entity'; static doms = ['light', 'switch', 'scene', 'script']; static size = 2; static cols = 4; static rows = 3; static minRows = 2; static fit = true;
   static defaults = { show_name: true, show_state: true, show_icon: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'show_name', selector: BOOL }, { name: 'show_state', selector: BOOL }, { name: 'show_icon', selector: BOOL }];
-  static css = '.bc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(10px*var(--pd-s));text-align:center;min-height:calc(136px*var(--pd-s));height:100%}.bc>div:last-child{max-width:100%;min-width:0}';
+  static css = '.bc{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:calc(10px*var(--pd-s));text-align:center}.bc>div:last-child{max-width:100%;min-width:0}';
   _cls() { return isActive(this._h.states[this._cfg.entity]) ? 'on' : ''; }
   _accent() { return lightColor(this._h.states[this._cfg.entity]); }
   _body() {
@@ -332,11 +371,11 @@ class PDButton extends PDCard {
 
 /* ================= Entity ================= */
 class PDEntity extends PDCard {
-  static need = 'entity'; static doms = ['sensor']; static cols = 4; static size = 2;
+  static need = 'entity'; static doms = ['sensor']; static size = 2; static cols = 6; static rows = 2; static minRows = 2; static fit = true;
   static defaults = { show_state: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'unit', selector: TEXT }, { name: 'secondary_attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }, { name: 'show_last_changed', selector: BOOL }];
-  static css = '.ent{display:flex;flex-direction:column;justify-content:space-between;gap:6px;min-height:calc(132px*var(--pd-s));height:100%;position:relative;z-index:1}.val{display:flex;align-items:baseline}';
+  static css = '.ent{display:flex;flex-direction:column;justify-content:space-between;gap:6px;position:relative;z-index:1}.val{display:flex;align-items:baseline}';
   _cls() { return isActive(this._h.states[this._cfg.entity]) ? 'on' : ''; }
   _sub(s) { const c = this._cfg; return c.secondary_attribute ? fmt(this._h, s, c.secondary_attribute) : c.show_last_changed ? ago(this._h, s.last_changed) : ''; }
   _extra() { return ''; }
@@ -349,7 +388,7 @@ class PDEntity extends PDCard {
 
 /* ================= Sensor (value + sparkline) ================= */
 class PDSensor extends PDEntity {
-  static cols = 6;
+  static rows = 3;
   static defaults = { hours: 24, graph: 'area', line_width: 2.5, show_range: true };
   static fields = [...PDEntity.fields.slice(0, 4), { name: 'hours', selector: NUMB(1, 168) }, { name: 'graph', selector: OPT('area', 'line') }, { name: 'show_range', selector: BOOL }, { name: 'line_width', selector: NUMB(1, 6, 0.5) }];
   static css = PDEntity.css + '.spk{position:absolute;left:0;right:0;bottom:0;height:55%;pointer-events:none}.spk svg{width:100%;height:100%;display:block}';
@@ -372,11 +411,11 @@ class PDSensor extends PDEntity {
 
 /* ================= Gauge ================= */
 class PDGauge extends PDCard {
-  static need = 'entity'; static doms = ['sensor']; static cols = 4; static size = 3;
+  static need = 'entity'; static doms = ['sensor']; static size = 3; static cols = 6; static rows = 3; static minRows = 2; static fit = true;
   static defaults = { min: 0, max: 100, show_segments: false };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'unit', selector: TEXT }, { name: 'min', selector: NUMB(-1000000, 1000000, 'any') }, { name: 'max', selector: NUMB(-1000000, 1000000, 'any') }, { name: 'show_segments', selector: BOOL }];
   static noVariant = true; static noActions = false;
-  static css = '.g{display:flex;flex-direction:column;align-items:center;gap:2px}.g svg{width:min(100%,calc(250px*var(--pd-s)));display:block}.g .nm{margin-top:-6px}';
+  static css = '.g{display:flex;flex-direction:column;align-items:center;gap:2px}.g svg{width:min(100%,calc(250px*var(--pd-s)));display:block;flex:none}.g .nm{margin-top:-6px}';
   _sev(v) { const sv = this._cfg.severity; if (!Array.isArray(sv) || !sv.length) return null; let c = null; [...sv].sort((a, b) => a.from - b.from).forEach(x => { if (v >= x.from) c = css(x.color); }); return c; }
   _accent() { const s = this._h.states[this._cfg.entity]; return s ? this._sev(num(s.state)) : null; }
   _body() {
@@ -397,7 +436,8 @@ class PDGauge extends PDCard {
 
 /* ================= Glance ================= */
 class PDGlance extends PDCard {
-  static cols = 12; static size = 2; static noVariant = true;
+  static cols = 12; static size = 2; static noVariant = true; static minCols = 4; static fit = true;
+  _gridRows() { return this._cfg.title ? 3 : 2; }
   static defaults = { columns: 4, show_name: true, show_state: true, show_icon: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'columns', selector: NUMB(1, 8) }, { name: 'show_name', selector: BOOL }, { name: 'show_state', selector: BOOL }, { name: 'show_icon', selector: BOOL }];
   static css = '.gl{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:calc(6px*var(--pd-s));margin-top:calc(10px*var(--pd-s))}.gi{display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(10px*var(--pd-s)) 4px;border-radius:calc(18px*var(--pd-s));text-align:center;min-width:0;cursor:pointer;transition:background .2s}.gi:active{background:var(--pd-soft)}.gi .t2{max-width:100%}.gi .t1{font-size:calc(13.5px*var(--pd-s))}';
@@ -416,7 +456,7 @@ class PDGlance extends PDCard {
 /* ================= Entities ================= */
 const SWITCHY = new Set(['switch', 'light', 'input_boolean', 'fan', 'automation', 'humidifier', 'siren', 'group', 'remote']);
 class PDEntities extends PDCard {
-  static cols = 6; static size = 4; static noVariant = true;
+  static cols = 12; static size = 4; static noVariant = true; static minCols = 4; static minRows = 2; static fl = true;
   static defaults = { show_header_toggle: false };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'show_header_toggle', selector: BOOL }, { name: 'max_height', selector: NUMB(0, 2000, 10) }];
   static css = '.hd{display:flex;align-items:center;gap:12px;margin-bottom:calc(6px*var(--pd-s))}.r2{display:flex;align-items:center;gap:calc(12px*var(--pd-s));min-height:calc(56px*var(--pd-s));padding:calc(5px*var(--pd-s)) calc(4px*var(--pd-s));border-radius:calc(16px*var(--pd-s));cursor:pointer;transition:background .15s}.r2:active{background:var(--pd-soft)}.r2 .val{font-size:calc(14px*var(--pd-s));font-weight:600;text-align:right;white-space:nowrap}.r2 .t1{font-weight:500}';
@@ -472,11 +512,11 @@ class PDFilter extends PDEntities {
 
 /* ================= Heading ================= */
 class PDHeading extends PDCard {
-  static cols = 12; static size = 1; static noVariant = true;
+  static cols = 12; static size = 1; static noVariant = true; static rows = 1;
   static defaults = { card: false, align: 'left' };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'subtitle', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'badges', selector: { entity: { multiple: true } } }, { name: 'align', selector: OPT('left', 'center') }, { name: 'card', selector: BOOL }];
   static getStubConfig() { return { title: 'Living room', subtitle: 'Everything in one place', icon: 'mdi:sofa' }; }
-  static css = '.hh{display:flex;align-items:center;gap:calc(14px*var(--pd-s));padding:calc(8px*var(--pd-s)) calc(6px*var(--pd-s))}.hh.center{justify-content:center;text-align:center}.hh .h1{font-size:calc(24px*var(--pd-s));font-weight:600;letter-spacing:-.01em;line-height:1.2}.hh .t2{font-size:calc(13.5px*var(--pd-s))}';
+  static css = '.hh{display:flex;align-items:center;gap:calc(14px*var(--pd-s));padding:calc(4px*var(--pd-s)) calc(6px*var(--pd-s));height:100%}.hh.center{justify-content:center;text-align:center}.hh .h1{font-size:calc(24px*var(--pd-s));font-weight:600;letter-spacing:-.01em;line-height:1.2}.hh .t2{font-size:calc(13.5px*var(--pd-s))}';
   _ents() { return (this._cfg.badges || []).map(x => norm(x).entity); }
   _body() {
     const c = this._cfg, h = this._h; this._items = [];
@@ -519,11 +559,12 @@ const STEP_CSS = '.stp{display:flex;flex-direction:column;align-items:center;gap
 
 /* ================= Light ================= */
 class PDLight extends PDCard {
-  static need = 'entity'; static doms = ['light']; static cols = 6; static size = 3;
+  static need = 'entity'; static doms = ['light']; static size = 3; static cols = 6; static minCols = 4; static minRows = 2; static fit = true;
   static defaults = { show_brightness: true, show_color_temp: true, show_colors: true, colors: ['#ff5252', '#ff9800', '#ffeb3b', '#4caf50', '#00bcd4', '#2196f3', '#9c27b0', '#e91e63'] };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'light' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'show_brightness', selector: BOOL }, { name: 'show_color_temp', selector: BOOL }, { name: 'show_colors', selector: BOOL }];
-  static css = '.hd{display:flex;align-items:center;gap:12px;margin-bottom:calc(14px*var(--pd-s))}.lc{display:flex;flex-direction:column;gap:calc(12px*var(--pd-s))}.sws{display:flex;justify-content:space-between;gap:6px}.sc{flex:1;max-width:calc(52px*var(--pd-s));aspect-ratio:1;border-radius:50%;border:2px solid var(--pd-line);cursor:pointer;padding:0;transition:transform .1s}.sc:active{transform:scale(.88)}.dim{opacity:.55}';
+  static css = '.hd{display:flex;align-items:center;gap:12px;margin-bottom:calc(14px*var(--pd-s))}.hd .sw{align-self:flex-end;margin-bottom:calc(2px*var(--pd-s))}.hd .nm2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.lc{display:flex;flex-direction:column;gap:calc(12px*var(--pd-s))}.sws{display:flex;justify-content:space-between;gap:6px}.sc{flex:1;max-width:calc(52px*var(--pd-s));aspect-ratio:1;border-radius:50%;border:2px solid var(--pd-line);cursor:pointer;padding:0;transition:transform .1s}.sc:active{transform:scale(.88)}.dim{opacity:.55}';
+  _gridRows() { const s = this._s(), c = this._cfg; if (!s) return 3; const md = s.attributes.supported_color_modes || []; let h = 76; if (md.some(m => m !== 'onoff') && c.show_brightness) h += 58; if (md.includes('color_temp') && c.show_color_temp) h += 56; if (md.some(m => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m)) && c.show_colors) h += 64; return Math.max(2, Math.ceil((h + 8) / 64 - 0.1)); }
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { const s = this._s(); return s && s.state === 'on' ? 'on' : ''; }
   _accent() { return lightColor(this._s()) || 'var(--state-light-active-color,#ffb300)'; }
@@ -532,7 +573,7 @@ class PDLight extends PDCard {
     const a = s.attributes, md = a.supported_color_modes || [], on = s.state === 'on', pct = on ? Math.round((a.brightness || 0) / 2.55) : 0;
     const bri = md.some(m => m !== 'onoff'), ct = md.includes('color_temp'), col = md.some(m => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
     const mn = a.min_color_temp_kelvin || 2000, mx = a.max_color_temp_kelvin || 6500, kv = a.color_temp_kelvin || Math.round((mn + mx) / 2);
-    return `<div class="pad"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 pct">${on ? (bri ? pct + '%' : 'On') : esc(fmt(this._h, s))}</div></div><div class="sw ${on ? 'on' : ''}" data-do="tg" data-e="${esc(c.entity)}" data-stop role="switch"></div></div>
+    return `<div class="pad"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 nm2">${esc(c.name || nm(s, c.entity))}</div><div class="t2 pct">${on ? (bri ? pct + '%' : 'On') : esc(fmt(this._h, s))}</div></div><div class="sw ${on ? 'on' : ''}" data-do="tg" data-e="${esc(c.entity)}" data-stop role="switch"></div></div>
 <div class="lc ${s.state === 'unavailable' ? 'dim' : ''}">${bri && c.show_brightness ? `<input class="rng" type="range" min="1" max="100" value="${pct || 1}" style="--v:${pct}%" data-sl="bri" aria-label="Brightness">` : ''}${ct && c.show_color_temp ? `<input class="rng ct" type="range" min="${mn}" max="${mx}" value="${kv}" data-sl="ct" aria-label="Color temperature">` : ''}${col && c.show_colors ? `<div class="sws">${(c.colors || []).map(x => `<button class="sc" style="background:${esc(x)}" data-do="col" data-c="${esc(x)}" aria-label="${esc(x)}"></button>`).join('')}</div>` : ''}</div></div>`;
   }
   _onInput(el, v) { if (el.dataset.sl === 'bri') { const p = this._card.querySelector('.pct'); if (p) p.textContent = v + '%'; } }
@@ -545,11 +586,10 @@ const HVAC_ICON = { off: 'mdi:power', heat: 'mdi:fire', cool: 'mdi:snowflake', h
 /* the card color follows the selected mode, not whether the system is running */
 const HVAC_COLOR = { heat: 'var(--deep-orange-color,#ff5722)', cool: 'var(--blue-color,#2196f3)', heat_cool: 'var(--purple-color,#9c27b0)', auto: 'var(--green-color,#4caf50)', dry: 'var(--amber-color,#ffc107)', fan_only: 'var(--teal-color,#009688)' };
 class PDThermostat extends PDCard {
-  static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true;
+  static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true; static cols = 12; static rows = 4; static minCols = 3; static minRows = 2; static fit = true; static fitMax = 1.5; static fitMin = 0.6;
   static defaults = { show_modes: true, show_presets: false };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'climate' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(0.1, 5, 0.1) }, { name: 'show_modes', selector: BOOL }, { name: 'show_presets', selector: BOOL }];
-  static css = STEP_CSS + '.th{height:100%;display:flex;flex-direction:column;gap:calc(10px*var(--pd-s));overflow:auto;scrollbar-width:none}.th .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.th .big2{display:flex;justify-content:center;gap:calc(22px*var(--pd-s));margin:0}.th .tv{font-size:calc(46px*var(--pd-s))}.th .tv.offl{color:var(--pd-mut)}.th .btn.rd{width:calc(48px*var(--pd-s));height:calc(48px*var(--pd-s))}.th .dual .tv{font-size:calc(34px*var(--pd-s));min-width:calc(70px*var(--pd-s))}.th .dual .btn.rd{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s))}.th .modes{margin:0}.th .modes .btn{min-height:calc(50px*var(--pd-s))}.th .chips.pre{margin:0}ha-card.hc{background-image:linear-gradient(135deg,color-mix(in srgb,var(--deep-orange-color,#ff5722) 24%,transparent),transparent 48%,transparent 52%,color-mix(in srgb,var(--blue-color,#2196f3) 24%,transparent))}';
-  getGridOptions() { return { columns: 12, rows: 4, min_columns: 3, min_rows: 2 }; }
+  static css = STEP_CSS + '.th{gap:calc(10px*var(--pd-s))}.th .ii{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;--mdc-icon-size:calc(15px*var(--pd-s))}.th .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.th .big2{display:flex;justify-content:center;gap:calc(22px*var(--pd-s));margin:0}.th .tv{font-size:calc(46px*var(--pd-s))}.th .tv.offl{color:var(--pd-mut)}.th .btn.rd{width:calc(48px*var(--pd-s));height:calc(48px*var(--pd-s))}.th .dual .tv{font-size:calc(34px*var(--pd-s));min-width:calc(70px*var(--pd-s))}.th .dual .btn.rd{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s))}.th .modes{margin:0}.th .modes .btn{min-height:calc(50px*var(--pd-s))}.th .chips.pre{margin:0}ha-card.hc{background-image:linear-gradient(135deg,color-mix(in srgb,var(--deep-orange-color,#ff5722) 24%,transparent),transparent 48%,transparent 52%,color-mix(in srgb,var(--blue-color,#2196f3) 24%,transparent))}';
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { const s = this._s(); if (!s || s.state === 'off' || s.state === 'unavailable') return ''; return s.state === 'heat_cool' ? 'on hc' : 'on'; }
   _accent() { const s = this._s(); return (s && HVAC_COLOR[s.state]) || 'var(--disabled-color,#9e9e9e)'; }
@@ -558,32 +598,12 @@ class PDThermostat extends PDCard {
     const c = this._cfg, h = this._h, s = this._s(); if (!s) return missing(c.entity);
     const a = s.attributes, u = h.config.unit_system.temperature, step = this._step(a), dual = a.temperature == null && a.target_temp_low != null && a.target_temp_high != null;
     const val = k => (this._pv && this._pv[k] != null ? this._pv[k] : a[k]), f = v => (v == null ? '—' : (+v).toFixed(step < 1 ? 1 : 0));
-    const act = a.hvac_action ? cap(a.hvac_action) : fmt(h, s), cur = a.current_temperature != null ? `Now ${f(a.current_temperature)}${u}` : '', hum = a.current_humidity != null ? `${Math.round(a.current_humidity)}%` : '';
+    const act = esc(a.hvac_action ? cap(a.hvac_action) : fmt(h, s)), cur = a.current_temperature != null ? `<span class="ii">${mi('mdi:thermometer')}Now ${esc(f(a.current_temperature))}${esc(u)}</span>` : '', hum = a.current_humidity != null ? `<span class="ii">${mi('mdi:water-percent')}${Math.round(a.current_humidity)}%</span>` : '';
     const sub = [act, cur, hum].filter(Boolean).join(' · ');
     const modes = c.show_modes ? `<div class="modes">${(a.hvac_modes || []).map(m => `<button class="btn ${s.state === m ? 'sel' : ''}" data-do="mode" data-m="${m}" style="${s.state === m && HVAC_COLOR[m] ? `background:${HVAC_COLOR[m]};color:#fff` : ''}">${mi(HVAC_ICON[m] || 'mdi:thermostat')}<span>${esc(h.localize ? h.localize('component.climate.entity_component._.state.' + m) || cap(m) : cap(m))}</span></button>`).join('')}</div>` : '';
     const presets = c.show_presets && a.preset_modes ? `<div class="chips pre">${a.preset_modes.map(p => `<button class="btn sm ${a.preset_mode === p ? 'sel' : ''}" data-do="preset" data-m="${esc(p)}">${esc(cap(p))}</button>`).join('')}</div>` : '';
     const ctrl = s.state === 'off' ? `<div class="tv offl">Off</div>` : dual ? `<div class="big2 dual">${stepBtns('target_temp_low', f(val('target_temp_low')), u, 'Heat to')}${stepBtns('target_temp_high', f(val('target_temp_high')), u, 'Cool to')}</div>` : a.temperature != null ? `<div class="big2">${stepBtns('temperature', f(val('temperature')), u)}</div>` : '';
-    return `<div class="pad th"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${c.icon ? mi(c.icon) : mi(s.state === 'off' ? 'mdi:thermostat-off' : 'mdi:thermostat')}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 ell">${esc(sub)}</div></div></div><div class="mid">${ctrl}</div>${modes}${presets}</div>`;
-  }
-  /* ---- dynamic fit: scale the content so it fills whatever grid cell the card is given ---- */
-  _onStart() { if (typeof ResizeObserver !== 'undefined') { this._ro = new ResizeObserver(() => this._fit()); this._ro.observe(this); } }
-  _onStop() { if (this._ro) { this._ro.disconnect(); this._ro = null; } }
-  _post() { this._fit(); }
-  _fit() {
-    if (this._fitting || !this._card) return; const wrap = this._card.querySelector('.th'); if (!wrap) return;
-    this._fitting = true;
-    try {
-      const base = { compact: 0.88, regular: 1, large: 1.14 }[this._cfg.size] || 1, st = this.style;
-      st.setProperty('--pd-s', base);
-      const H = this.clientHeight, W = this.clientWidth; if (!H || !W) return;
-      wrap.style.height = 'auto'; const nat = wrap.offsetHeight; wrap.style.height = '';
-      let f = nat > 0 ? (H - 2) / nat : 1;
-      const row = wrap.querySelector('.big2');
-      if (row) { const kids = [...row.children], need = kids.reduce((x, k) => x + k.offsetWidth, 0) + (kids.length - 1) * 22 * base, pad = 2 * 16 * base + 2; if (need > 0) f = Math.min(f, (W - pad) / need); }
-      f = clamp(f, 0.6, 1.5); if (Math.abs(f - 1) < 0.03) f = 1;
-      st.setProperty('--pd-s', +(base * f).toFixed(3));
-      if (wrap.scrollHeight > wrap.clientHeight + 1 && wrap.clientHeight > 0) st.setProperty('--pd-s', +(base * f * clamp(wrap.clientHeight / wrap.scrollHeight, 0.6, 1)).toFixed(3));
-    } finally { this._fitting = false; }
+    return `<div class="pad th"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${c.icon ? mi(c.icon) : mi(s.state === 'off' ? 'mdi:thermostat-off' : 'mdi:thermostat')}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 ell">${sub}</div></div></div><div class="mid">${ctrl}</div>${modes}${presets}</div>`;
   }
   _bump(k, d) {
     const h = this._h, s = this._s(), a = s.attributes, step = this._step(a), cur = num(this._pv && this._pv[k] != null ? this._pv[k] : a[k]);
@@ -605,7 +625,7 @@ class PDThermostat extends PDCard {
 
 /* ================= Humidifier ================= */
 class PDHumidifier extends PDCard {
-  static need = 'entity'; static doms = ['humidifier']; static cols = 6; static size = 4; static noVariant = true;
+  static need = 'entity'; static doms = ['humidifier']; static size = 4; static noVariant = true; static cols = 6; static rows = 4; static minCols = 4; static minRows = 3; static fit = true;
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'humidifier' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(1, 10) }];
   static css = STEP_CSS + '.big2{display:flex;justify-content:center;margin:calc(12px*var(--pd-s)) 0 4px}.foot{display:flex;justify-content:center;margin-top:8px}';
   _s() { return this._h.states[this._cfg.entity]; }
@@ -629,7 +649,7 @@ class PDHumidifier extends PDCard {
 /* ================= Media ================= */
 const mmss = t => { t = Math.max(0, Math.floor(t)); const m = Math.floor(t / 60), s = t % 60; return `${m}:${String(s).padStart(2, '0')}`; };
 class PDMedia extends PDCard {
-  static need = 'entity'; static doms = ['media_player']; static cols = 6; static size = 4; static noVariant = true; static noActions = true;
+  static need = 'entity'; static doms = ['media_player']; static size = 4; static noVariant = true; static noActions = true; static cols = 6; static rows = 5; static minCols = 4; static minRows = 3; static fit = true;
   static defaults = { show_volume: true, show_source: true, show_progress: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'media_player' } } }, { name: 'name', selector: TEXT }, { name: 'show_progress', selector: BOOL }, { name: 'show_volume', selector: BOOL }, { name: 'show_source', selector: BOOL }];
   static css = '.mbg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(30px) saturate(1.5) brightness(.5);transform:scale(1.1)}ha-card.art{--pd-fg:#fff}.mp{position:relative;z-index:1}.top{display:flex;gap:calc(14px*var(--pd-s));align-items:center}.cover{flex:none;width:calc(96px*var(--pd-s));height:calc(96px*var(--pd-s));border-radius:calc(18px*var(--pd-s));background:var(--pd-soft) center/cover;display:grid;place-items:center;color:var(--pd-mut);--mdc-icon-size:calc(40px*var(--pd-s));box-shadow:0 6px 18px #0004}.ttl{font-size:calc(17px*var(--pd-s));font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.bar{height:calc(8px*var(--pd-s));border-radius:9px;background:var(--pd-soft);margin:calc(16px*var(--pd-s)) 0 6px;position:relative;cursor:pointer}.bar::before{content:"";position:absolute;inset:-12px 0}.bar i{display:block;height:100%;border-radius:9px;background:var(--pd-accent)}.tms{display:flex;justify-content:space-between}.ctl{display:flex;align-items:center;justify-content:center;gap:calc(14px*var(--pd-s));margin-top:calc(10px*var(--pd-s))}.btn.pp{width:calc(66px*var(--pd-s));height:calc(66px*var(--pd-s));border-radius:50%;background:var(--pd-accent);color:var(--pd-on);--mdc-icon-size:calc(34px*var(--pd-s));padding:0}.btn.rd{width:calc(52px*var(--pd-s));height:calc(52px*var(--pd-s));border-radius:50%;padding:0}.vol{display:flex;align-items:center;gap:10px;margin-top:calc(14px*var(--pd-s))}.vol .rng{height:calc(36px*var(--pd-s))}select{width:100%;margin-top:calc(12px*var(--pd-s));min-height:calc(44px*var(--pd-s));border-radius:calc(14px*var(--pd-s));border:0;background:var(--pd-soft);color:var(--pd-fg);padding:0 14px;font-size:calc(13px*var(--pd-s))}select option{color:#000}';
@@ -664,7 +684,8 @@ class PDMedia extends PDCard {
 const ALARM = { disarmed: ['mdi:shield-off-outline', 'green'], armed_home: ['mdi:shield-home', 'red'], armed_away: ['mdi:shield-lock', 'red'], armed_night: ['mdi:shield-moon', 'red'], armed_vacation: ['mdi:shield-airplane', 'red'], armed_custom_bypass: ['mdi:shield-star', 'red'], pending: ['mdi:shield-outline', 'orange'], arming: ['mdi:shield-sync-outline', 'orange'], disarming: ['mdi:shield-sync-outline', 'orange'], triggered: ['mdi:bell-ring', 'red'] };
 const ARM = { home: [1, 'alarm_arm_home', 'mdi:home-lock', 'Home'], away: [2, 'alarm_arm_away', 'mdi:lock', 'Away'], night: [4, 'alarm_arm_night', 'mdi:weather-night', 'Night'], vacation: [32, 'alarm_arm_vacation', 'mdi:airplane', 'Vacation'], custom: [16, 'alarm_arm_custom_bypass', 'mdi:shield-star', 'Custom'] };
 class PDAlarm extends PDCard {
-  static need = 'entity'; static doms = ['alarm_control_panel']; static cols = 6; static size = 5; static noVariant = true; static noActions = true;
+  static need = 'entity'; static doms = ['alarm_control_panel']; static size = 5; static noVariant = true; static noActions = true; static cols = 12; static minCols = 6; static minRows = 3; static fit = true;
+  _gridRows() { const s = this._h.states[this._cfg.entity]; return s && s.attributes.code_format && !this._cfg.code && this._cfg.show_keypad ? 7 : 3; }
   static defaults = { modes: ['home', 'away', 'night'], show_keypad: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
     { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } }, { name: 'show_keypad', selector: BOOL }, { name: 'code', selector: TEXT }];
@@ -694,7 +715,8 @@ class PDAlarm extends PDCard {
 /* ================= Weather ================= */
 const WX = { 'clear-night': ['mdi:weather-night', '#8c9eff'], cloudy: ['mdi:weather-cloudy', '#90a4ae'], exceptional: ['mdi:alert-circle-outline', '#ef5350'], fog: ['mdi:weather-fog', '#b0bec5'], hail: ['mdi:weather-hail', '#81d4fa'], lightning: ['mdi:weather-lightning', '#ffd54f'], 'lightning-rainy': ['mdi:weather-lightning-rainy', '#ba68c8'], partlycloudy: ['mdi:weather-partly-cloudy', '#ffca28'], pouring: ['mdi:weather-pouring', '#42a5f5'], rainy: ['mdi:weather-rainy', '#4fc3f7'], snowy: ['mdi:weather-snowy', '#b3e5fc'], 'snowy-rainy': ['mdi:weather-snowy-rainy', '#81d4fa'], sunny: ['mdi:weather-sunny', '#ffb300'], windy: ['mdi:weather-windy', '#80cbc4'], 'windy-variant': ['mdi:weather-windy-variant', '#80cbc4'] };
 class PDWeather extends PDCard {
-  static need = 'entity'; static doms = ['weather']; static cols = 6; static size = 4; static noVariant = true;
+  static need = 'entity'; static doms = ['weather']; static size = 4; static noVariant = true; static cols = 12; static minCols = 6; static minRows = 2; static fit = true;
+  _gridRows() { return this._cfg.forecast_count > 0 ? 4 : 2; }
   static defaults = { forecast_type: 'daily', forecast_count: 5, show_details: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'weather' } } }, { name: 'name', selector: TEXT }, { name: 'forecast_type', selector: OPT('daily', 'hourly', 'twice_daily') }, { name: 'forecast_count', selector: NUMB(0, 8) }, { name: 'show_details', selector: BOOL }];
   static css = '.cur{display:flex;align-items:center;gap:calc(16px*var(--pd-s))}.cur .wi{--mdc-icon-size:calc(68px*var(--pd-s));color:var(--pd-accent);display:grid;place-items:center}.det{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:calc(10px*var(--pd-s))}.det span{display:inline-flex;align-items:center;gap:5px;--mdc-icon-size:calc(16px*var(--pd-s))}.fc{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:calc(16px*var(--pd-s));padding-top:calc(14px*var(--pd-s));border-top:1px solid var(--pd-line)}.fi{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;--mdc-icon-size:calc(30px*var(--pd-s))}.fi ha-icon{color:var(--pd-accent)}ha-card{background-image:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--pd-accent) 24%,transparent),transparent 65%)}';
@@ -720,10 +742,10 @@ class PDWeather extends PDCard {
 
 /* ================= Clock ================= */
 class PDClock extends PDCard {
-  static cols = 6; static size = 2; static noVariant = true; static noActions = true;
+  static cols = 12; static rows = 2; static size = 2; static noVariant = true; static noActions = true; static minCols = 4; static fit = true; static fitMax = 1.6;
   static defaults = { format: 'auto', show_seconds: false, show_date: true, show_greeting: false, align: 'left' };
   static fields = [{ name: 'format', selector: OPT('auto', '12', '24') }, { name: 'show_seconds', selector: BOOL }, { name: 'show_date', selector: BOOL }, { name: 'show_greeting', selector: BOOL }, { name: 'greeting', selector: TEXT }, { name: 'timezone', selector: TEXT }, { name: 'align', selector: OPT('left', 'center') }];
-  static css = '.ck{display:flex;flex-direction:column;gap:2px;min-height:calc(112px*var(--pd-s));justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}';
+  static css = '.ck{display:flex;flex-direction:column;gap:2px;justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}';
   _ents() { return []; }
   _onStart() { this._iv = setInterval(() => this._tick(), 1000); }
   _onStop() { clearInterval(this._iv); }
@@ -748,25 +770,24 @@ class PDClock extends PDCard {
 }
 
 const PAL = ['var(--pd-accent)', '#ff922b', '#51cf66', '#f06595', '#cc5de8', '#ffd43b', '#22b8cf', '#a9e34b'];
-const watchWidth = (self) => { if (self._ro || typeof ResizeObserver === 'undefined') return; self._ro = new ResizeObserver(() => { const w = Math.round(self.clientWidth); if (w && Math.abs(w - (self._w || 0)) > 6) { self._w = w; if (self._h) self._render(); } }); self._ro.observe(self); };
 
 /* ================= History graph ================= */
 class PDHistory extends PDCard {
-  static cols = 12; static size = 4; static noVariant = true; static noActions = true;
+  static cols = 12; static rows = 4; static minCols = 6; static minRows = 3; static size = 4; static noVariant = true; static noActions = true; static fl = true;
   static defaults = { hours: 24, height: 170 };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'hours', selector: NUMB(1, 720) }, { name: 'height', selector: NUMB(100, 500, 10) }, { name: 'min', selector: NUMB(-100000, 100000, 'any') }, { name: 'max', selector: NUMB(-100000, 100000, 'any') }];
   static getStubConfig(h, e) { return { title: 'History', entities: e.filter(x => x.startsWith('sensor.')).slice(0, 2) }; }
-  static css = '.lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px}.lg span{display:inline-flex;align-items:center;gap:6px;font-size:calc(12.5px*var(--pd-s))}.lg i{width:10px;height:10px;border-radius:50%;display:inline-block}.lg b{font-weight:600}svg.ch{width:100%;display:block;overflow:visible}';
+  static css = '.lg{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px}.lg span{display:inline-flex;align-items:center;gap:6px;font-size:calc(12.5px*var(--pd-s))}.lg i{width:10px;height:10px;border-radius:50%;display:inline-block}.lg b{font-weight:600}svg.ch{position:absolute;inset:0;width:100%;height:100%;display:block}.fb{flex:1 1 auto;min-height:calc(70px*var(--pd-s));position:relative}';
   _ents() { return (this._cfg.entities || []).map(x => norm(x).entity); }
   _setup() { this._data = null; }
-  _onStart() { watchWidth(this); this._load(); this._iv = setInterval(() => this._load(), 300000); }
+  _onStart() { this._load(); this._iv = setInterval(() => this._load(), 300000); }
   _onStop() { clearInterval(this._iv); }
   async _load() { try { this._data = await history(this._h, this._ents(), this._cfg.hours); this._render(); } catch (e) { console.warn('pd-history', e); } }
   _col(i) { return PAL[i % PAL.length]; }
   _body() {
-    const c = this._cfg, h = this._h, ids = this._ents(), W = this._w || 420, Hh = c.height, pl = 40, pr = 8, pt = 8, pb = 22, t1 = Date.now(), t0 = t1 - c.hours * 3600e3;
+    const c = this._cfg, h = this._h, ids = this._ents(), W = this._fw || Math.max(200, (this.clientWidth || 420) - 32), Hh = this._fh || c.height, pl = 40, pr = 8, pt = 8, pb = 22, t1 = Date.now(), t0 = t1 - c.hours * 3600e3;
     const legend = ids.map((id, i) => { const s = h.states[id]; return s ? `<span><i style="background:${this._col(i)}"></i>${esc(norm((c.entities || [])[i]).name || nm(s, id))} <b>${esc(fmt(h, s))}</b></span>` : ''; }).join('');
-    let chart = '<div class="empty">Loading history…</div>';
+    let chart = '<div class="empty" style="position:absolute;inset:0">Loading history…</div>';
     if (this._data) {
       const all = ids.flatMap(id => this._data[id] || []);
       if (all.length) {
@@ -778,16 +799,16 @@ class PDHistory extends PDCard {
         const tl = d => (c.hours > 48 ? d.toLocaleDateString(LANG(h), { weekday: 'short' }) : d.toLocaleTimeString(LANG(h), { hour: 'numeric' }));
         [0, 0.5, 1].forEach((q, i) => { g += `<text x="${pl + q * (W - pl - pr)}" y="${Hh - 4}" text-anchor="${i === 0 ? 'start' : i === 2 ? 'end' : 'middle'}" font-size="11" fill="var(--pd-mut)">${tl(new Date(t0 + q * (t1 - t0)))}</text>`; });
         const lines = ids.map((id, i) => { const b = bucket(this._data[id] || [], Math.max(30, Math.round((W - pl) / 5)), t0, t1); return b.length ? `<path d="${curve(b, X, Y)}" fill="none" stroke="${this._col(i)}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''; }).join('');
-        chart = `<svg class="ch" viewBox="0 0 ${W} ${Hh}" height="${Hh}">${g}${lines}</svg>`;
-      } else chart = '<div class="empty">No numeric history in this period</div>';
+        chart = `<svg class="ch" viewBox="0 0 ${W} ${Hh}">${g}${lines}</svg>`;
+      } else chart = '<div class="empty" style="position:absolute;inset:0">No numeric history in this period</div>';
     }
-    return `<div class="pad">${c.title ? `<div class="title">${esc(c.title)}</div>` : ''}<div class="lg">${legend}</div>${chart}</div>`;
+    return `<div class="pad">${c.title ? `<div class="title">${esc(c.title)}</div>` : ''}<div class="lg">${legend}</div><div class="fb" data-fill style="height:${c.height}px">${chart}</div></div>`;
   }
 }
 
 /* ================= Statistic ================= */
 class PDStatistic extends PDEntity {
-  static cols = 4; static noActions = false;
+  static noActions = false;
   static defaults = { stat_type: 'change', period: 'today', decimals: 1 };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'stat_type', selector: OPT('change', 'mean', 'min', 'max', 'state') },
     { name: 'period', selector: OPT('today', 'yesterday', 'this_week', 'this_month', 'last_24h', 'last_7d', 'last_30d') }, { name: 'decimals', selector: NUMB(0, 6) }, { name: 'unit', selector: TEXT }];
@@ -821,7 +842,7 @@ class PDStatistic extends PDEntity {
 
 /* ================= Calendar agenda ================= */
 class PDCalendar extends PDCard {
-  static cols = 6; static size = 5; static noVariant = true; static noActions = true;
+  static cols = 12; static minCols = 4; static minRows = 2; static size = 5; static noVariant = true; static noActions = true; static fl = true;
   static defaults = { days: 7, max_events: 8, show_location: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true, domain: 'calendar' } } }, { name: 'days', selector: NUMB(1, 60) }, { name: 'max_events', selector: NUMB(1, 30) }, { name: 'show_location', selector: BOOL }];
   static getStubConfig(h, e) { return { title: 'Agenda', entities: e.filter(x => x.startsWith('calendar.')).slice(0, 2) }; }
@@ -851,7 +872,7 @@ class PDCalendar extends PDCard {
 
 /* ================= To-do / shopping list ================= */
 class PDTodo extends PDCard {
-  static need = 'entity'; static doms = ['todo']; static cols = 6; static size = 5; static noVariant = true; static noActions = true;
+  static need = 'entity'; static doms = ['todo']; static cols = 12; static minCols = 4; static minRows = 3; static size = 5; static noVariant = true; static noActions = true; static fl = true;
   static defaults = { show_completed: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'todo' } } }, { name: 'title', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'show_completed', selector: BOOL }, { name: 'max_height', selector: NUMB(0, 2000, 10) }];
   static css = '.ad{display:flex;gap:8px;margin:calc(12px*var(--pd-s)) 0}.ad input{flex:1;min-width:0;min-height:calc(46px*var(--pd-s));border:0;border-radius:calc(15px*var(--pd-s));background:var(--pd-soft);color:var(--pd-fg);padding:0 16px;font-size:calc(14px*var(--pd-s));outline:none}.ad input::placeholder{color:var(--pd-mut)}.it{display:flex;align-items:center;gap:calc(12px*var(--pd-s));min-height:calc(50px*var(--pd-s));border-bottom:1px solid var(--pd-line)}.it:last-child{border:0}.ck{flex:none;width:calc(28px*var(--pd-s));height:calc(28px*var(--pd-s));border-radius:50%;border:2px solid var(--pd-mut);background:none;display:grid;place-items:center;cursor:pointer;color:var(--pd-on);padding:0;position:relative;--mdc-icon-size:calc(18px*var(--pd-s))}.ck::before{content:"";position:absolute;inset:-9px}.it.done .ck{background:var(--pd-accent);border-color:var(--pd-accent)}.it.done .t1{text-decoration:line-through;color:var(--pd-mut);font-weight:400}.x{margin-left:auto;background:none;border:0;color:var(--pd-mut);cursor:pointer;min-width:40px;min-height:40px}';
@@ -876,7 +897,7 @@ class PDTodo extends PDCard {
 
 /* ================= Logbook ================= */
 class PDLogbook extends PDCard {
-  static cols = 6; static size = 4; static noVariant = true; static noActions = true;
+  static cols = 12; static minCols = 4; static minRows = 2; static size = 4; static noVariant = true; static noActions = true; static fl = true;
   static defaults = { hours: 12, max_items: 8 };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'hours', selector: NUMB(1, 168) }, { name: 'max_items', selector: NUMB(1, 50) }];
   static getStubConfig(h, e) { return { title: 'Recent activity', entities: e.filter(x => /^(light|switch|binary_sensor|lock)\./.test(x)).slice(0, 4) }; }
@@ -901,7 +922,7 @@ class PDLogbook extends PDCard {
 
 /* ================= Markdown ================= */
 class PDMarkdown extends PDCard {
-  static cols = 6; static size = 3; static noVariant = true; static noActions = true;
+  static cols = 12; static minCols = 3; static minRows = 1; static size = 3; static noVariant = true; static noActions = true; static fl = true;
   static defaults = { content: '', text_size: 'regular', card: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'content', selector: { text: { multiline: true } } }, { name: 'text_size', selector: OPT('small', 'regular', 'large') }, { name: 'card', selector: BOOL }];
   static getStubConfig() { return { content: '## Hello\nWrite **markdown** here. Templates work too: {{ now().strftime("%A") }}' }; }
@@ -913,28 +934,28 @@ class PDMarkdown extends PDCard {
     this._render();
   }
   _onStop() { this._ok = false; if (this._unsub) { this._unsub(); this._unsub = null; } }
-  _body() { const c = this._cfg; return `<div class="pad">${c.title ? `<div class="title" style="margin-bottom:6px">${esc(c.title)}</div>` : ''}<div class="md" style="--ts:${{ small: 12.5, regular: 14, large: 17 }[c.text_size] || 14}px"><ha-markdown breaks></ha-markdown></div></div>`; }
+  _body() { const c = this._cfg; return `<div class="pad">${c.title ? `<div class="title" style="margin-bottom:6px">${esc(c.title)}</div>` : ''}<div class="md scroll" style="--ts:${{ small: 12.5, regular: 14, large: 17 }[c.text_size] || 14}px"><ha-markdown breaks></ha-markdown></div></div>`; }
   _post() { const m = this._card.querySelector('ha-markdown'); if (m) m.content = this._tpl == null ? this._cfg.content : this._tpl; }
 }
 
 /* ================= Webpage ================= */
 class PDWebpage extends PDCard {
-  static need = 'url'; static cols = 12; static size = 6; static noVariant = true; static noActions = true;
+  static need = 'url'; static cols = 12; static rows = 6; static minRows = 2; static size = 6; static noVariant = true; static noActions = true; static fr = true;
   static defaults = { height: 420, allow_interaction: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'url', required: true, selector: TEXT }, { name: 'height', selector: NUMB(100, 1500, 10) }, { name: 'allow_interaction', selector: BOOL }];
   static getStubConfig() { return { url: 'https://www.home-assistant.io', title: 'Home Assistant' }; }
-  static css = 'iframe{display:block;width:100%;border:0;background:#fff}';
+  static css = 'iframe{display:block;width:100%;border:0;background:#fff;flex:1 1 auto;min-height:0}';
   _ents() { return []; }
   _body() { const c = this._cfg; return `${c.title ? `<div class="pad" style="padding-bottom:10px"><div class="title">${esc(c.title)}</div></div>` : ''}<iframe src="${esc(c.url)}" style="height:${c.height}px;${c.allow_interaction ? '' : 'pointer-events:none'}" sandbox="allow-forms allow-modals allow-popups allow-same-origin allow-scripts" loading="lazy"></iframe>`; }
 }
 
 /* ================= Picture (picture / entity / glance / elements) ================= */
 class PDPicture extends PDCard {
-  static cols = 6; static size = 4; static noVariant = true;
+  static cols = 12; static rows = 4; static minCols = 3; static minRows = 2; static size = 4; static noVariant = true; static fr = true;
   static defaults = { aspect_ratio: '16/9', show_state: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'image', selector: TEXT }, { name: 'entity', selector: { entity: {} } }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'aspect_ratio', selector: TEXT }, { name: 'show_state', selector: BOOL }];
   static getStubConfig(h, e) { return { entity: e.find(x => x.startsWith('camera.')) || '', entities: [] }; }
-  static css = '.im{position:relative;width:100%;background:var(--pd-soft) center/cover no-repeat;display:grid;place-items:center;color:var(--pd-mut);--mdc-icon-size:48px}.sh{position:absolute;inset:auto 0 0 0;padding:calc(36px*var(--pd-s)) calc(16px*var(--pd-s)) calc(14px*var(--pd-s));background:linear-gradient(transparent,#000a);color:#fff;display:flex;flex-direction:column;gap:8px}.sh .chip{background:#ffffff26;color:#fff;backdrop-filter:blur(8px)}.sh .chip.on{background:var(--pd-accent)}.sh .chip{--pd-mut:#fff}.el{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.el .ico{background:#000a;color:#fff;backdrop-filter:blur(6px)}.el.on .ico{background:var(--pd-accent);color:var(--pd-on)}.ph{font-size:calc(17px*var(--pd-s));font-weight:600}';
+  static css = '.im{position:relative;width:100%;flex:1 1 auto;min-height:0;background:var(--pd-soft) center/cover no-repeat;display:grid;place-items:center;color:var(--pd-mut);--mdc-icon-size:48px}.sh{position:absolute;inset:auto 0 0 0;padding:calc(36px*var(--pd-s)) calc(16px*var(--pd-s)) calc(14px*var(--pd-s));background:linear-gradient(transparent,#000a);color:#fff;display:flex;flex-direction:column;gap:8px}.sh .chip{background:#ffffff26;color:#fff;backdrop-filter:blur(8px)}.sh .chip.on{background:var(--pd-accent)}.sh .chip{--pd-mut:#fff}.el{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.el .ico{background:#000a;color:#fff;backdrop-filter:blur(6px)}.el.on .ico{background:var(--pd-accent);color:var(--pd-on)}.ph{font-size:calc(17px*var(--pd-s));font-weight:600}';
   _ents() { const c = this._cfg; return [c.entity, ...(c.entities || []).map(x => norm(x).entity), ...(c.elements || []).map(x => x.entity)].filter(Boolean); }
   _onStart() { this._iv = setInterval(() => { const s = this._cfg.entity && this._h.states[this._cfg.entity]; if (s && dom(s.entity_id) === 'camera') this._render(); }, 10000); }
   _onStop() { clearInterval(this._iv); }
@@ -945,7 +966,7 @@ class PDPicture extends PDCard {
     const ch = (c.entities || []).map(norm).map(r => { const st = h.states[r.entity]; if (!st) return ''; const k = this._items.push(r) - 1; return `<div class="chip ${isActive(st) ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}">${ic(r.entity, r.icon)}<span>${esc(fmt(h, st))}</span></div>`; }).join('');
     const cap1 = c.title || (s && nm(s, c.entity)) || '';
     const foot = cap1 || ch ? `<div class="sh">${cap1 ? `<div class="ph" data-a data-e="${esc(c.entity || '')}">${esc(cap1)}${s && c.show_state ? ` <span style="font-weight:400;opacity:.8">· ${esc(fmt(h, s))}</span>` : ''}</div>` : ''}${ch ? `<div class="chips">${ch}</div>` : ''}</div>` : '';
-    return `<div class="im" style="aspect-ratio:${esc(String(c.aspect_ratio).replace(':', '/'))};${u ? `background-image:url('${esc(u)}')` : ''}">${u ? '' : mi('mdi:image-outline')}${el}${foot}</div>`;
+    return `<div class="im" style="height:calc(100cqw*${(() => { const q = String(c.aspect_ratio).replace(':', '/').split('/').map(Number); return q[0] > 0 && q[1] > 0 ? q[1] / q[0] : 0.5625; })()});${u ? `background-image:url('${esc(u)}')` : ''}">${u ? '' : mi('mdi:image-outline')}${el}${foot}</div>`;
   }
 }
 
@@ -953,12 +974,12 @@ class PDPicture extends PDCard {
 const AREA_ICON = { light: 'mdi:lightbulb', switch: 'mdi:toggle-switch', fan: 'mdi:fan', media_player: 'mdi:speaker', cover: 'mdi:window-shutter', lock: 'mdi:lock' };
 const ALERT_ICON = { motion: 'mdi:motion-sensor', occupancy: 'mdi:account', door: 'mdi:door-open', window: 'mdi:window-open', smoke: 'mdi:smoke', moisture: 'mdi:water-alert', gas: 'mdi:gas-cylinder', garage_door: 'mdi:garage-open' };
 class PDArea extends PDCard {
-  static need = 'area'; static cols = 6; static size = 3; static noVariant = true;
+  static need = 'area'; static cols = 12; static rows = 3; static minCols = 4; static minRows = 2; static size = 3; static noVariant = true; static fr = true;
   static defaults = { toggle_domains: ['light', 'switch', 'fan'], alert_classes: ['motion', 'occupancy', 'door', 'window', 'smoke', 'moisture', 'gas'] };
   static fields = [{ name: 'area', required: true, selector: { area: {} } }, { name: 'name', selector: TEXT }, { name: 'image', selector: TEXT }, { name: 'temperature_entity', selector: { entity: { domain: 'sensor', device_class: 'temperature' } } }, { name: 'humidity_entity', selector: { entity: { domain: 'sensor', device_class: 'humidity' } } },
     { name: 'toggle_domains', selector: { select: { multiple: true, custom_value: true, options: ['light', 'switch', 'fan', 'media_player', 'cover', 'lock'] } } }, { name: 'navigation_path', selector: TEXT }];
   static getStubConfig(h) { return { area: Object.keys(h.areas || {})[0] || '' }; }
-  static css = '.ar{position:relative;min-height:calc(150px*var(--pd-s));display:flex;flex-direction:column;justify-content:flex-end}.ar .bgi{position:absolute;inset:0;background:center/cover;opacity:.9}.ar .bgi::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,#000b)}.ar .in{position:relative;padding:calc(16px*var(--pd-s));display:flex;flex-direction:column;gap:10px}.ar.img{color:#fff;--pd-mut:#ffffffcc}.ar.img .chip{background:#ffffff26;backdrop-filter:blur(8px);color:#fff}.ar.img .chip.on{background:var(--pd-accent)}.ar .nm{font-size:calc(21px*var(--pd-s));font-weight:600;letter-spacing:-.01em}.rd2{display:flex;gap:14px}';
+  static css = '.ar{position:relative;flex:1 1 auto;height:calc(150px*var(--pd-s));min-height:0;display:flex;flex-direction:column;justify-content:flex-end}.ar .bgi{position:absolute;inset:0;background:center/cover;opacity:.9}.ar .bgi::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,#000b)}.ar .in{position:relative;padding:calc(16px*var(--pd-s));display:flex;flex-direction:column;gap:10px}.ar.img{color:#fff;--pd-mut:#ffffffcc}.ar.img .chip{background:#ffffff26;backdrop-filter:blur(8px);color:#fff}.ar.img .chip.on{background:var(--pd-accent)}.ar .nm{font-size:calc(21px*var(--pd-s));font-weight:600;letter-spacing:-.01em}.rd2{display:flex;gap:14px}';
   _ids() {
     const h = this._h; if (this._reg !== h.entities || this._dev !== h.devices) { this._reg = h.entities; this._dev = h.devices; const id = this._cfg.area, out = [];
       for (const [eid, e] of Object.entries(h.entities || {})) { if (e.hidden || e.entity_category) continue; const a = e.area_id || (e.device_id && h.devices && h.devices[e.device_id] && h.devices[e.device_id].area_id); if (a === id) out.push(eid); } this._cache = out; }
@@ -983,7 +1004,7 @@ class PDArea extends PDCard {
 /* ================= Plant ================= */
 const PLANT = [['moisture', 'mdi:water-percent', 'Moisture', '%'], ['temperature', 'mdi:thermometer', 'Temperature', '°C'], ['conductivity', 'mdi:flash', 'Fertilizer', 'µS/cm'], ['brightness', 'mdi:white-balance-sunny', 'Light', 'lx'], ['battery', 'mdi:battery', 'Battery', '%']];
 class PDPlant extends PDCard {
-  static cols = 6; static size = 4; static noVariant = true;
+  static cols = 12; static minCols = 4; static minRows = 2; static size = 4; static noVariant = true; static fl = true;
   static defaults = { show_details: true };
   static accentDefault = 'var(--green-color,#4caf50)';
   static fields = [{ name: 'entity', selector: { entity: { domain: 'plant' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }];
@@ -1001,22 +1022,21 @@ class PDPlant extends PDCard {
     const c = this._cfg, h = this._h, s = c.entity && h.states[c.entity]; if (c.entity && !s) return missing(c.entity);
     const a = (s && s.attributes) || {}, pic = a.entity_picture ? (h.hassUrl ? h.hassUrl(a.entity_picture) : a.entity_picture) : '', prob = a.problem && a.problem !== 'none';
     const m = this._meters().map(x => { const bar = x.mn != null && x.mx != null && x.mx > x.mn ? clamp(((x.v - x.mn) / (x.mx - x.mn)) * 100, 4, 100) : x.u === '%' ? clamp(x.v, 0, 100) : null; return `<div class="m ${x.bad ? 'bad' : ''}" data-a data-e="${esc(x.id)}"><div class="l t2" style="color:inherit">${x.ic ? ic(x.id) : mi(x.i || 'mdi:leaf')}<span>${esc(x.l)}</span></div><div class="v">${esc(x.txt ?? x.v)}<span class="unit">${esc(x.u)}</span></div>${bar != null ? `<div class="b"><i style="width:${bar}%"></i></div>` : ''}</div>`; }).join('');
-    return `<div class="pad"><div class="ph" data-a data-e="${esc(c.entity || '')}"><div class="av" style="${pic ? `background-image:url('${esc(pic)}')` : ''}">${pic ? '' : mi(c.icon || 'mdi:flower')}</div><div class="grow"><div class="title ell">${esc(c.name || (s ? nm(s, c.entity) : 'Plant'))}</div><div class="t2 ell" style="${prob ? 'color:var(--red-color,#f44336)' : ''}">${s ? (prob ? esc(cap(a.problem)) : 'Doing well') : ''}</div></div></div><div class="mg">${m || '<div class="empty">No sensors</div>'}</div></div>`;
+    return `<div class="pad"><div class="ph" data-a data-e="${esc(c.entity || '')}"><div class="av" style="${pic ? `background-image:url('${esc(pic)}')` : ''}">${pic ? '' : mi(c.icon || 'mdi:flower')}</div><div class="grow"><div class="title ell">${esc(c.name || (s ? nm(s, c.entity) : 'Plant'))}</div><div class="t2 ell" style="${prob ? 'color:var(--red-color,#f44336)' : ''}">${s ? (prob ? esc(cap(a.problem)) : 'Doing well') : ''}</div></div></div><div class="scroll"><div class="mg">${m || '<div class="empty">No sensors</div>'}</div></div></div>`;
   }
   _actions(el) { return el.dataset.e ? super._actions(el) : { tap_action: { action: 'none' } }; }
 }
 
 /* ================= Map ================= */
 class PDMap extends PDCard {
-  static cols = 12; static size = 6; static noVariant = true;
+  static cols = 12; static rows = 5; static minCols = 4; static minRows = 2; static size = 6; static noVariant = true; static fr = true;
   static defaults = { height: 320, dark_map: 'auto', tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'height', selector: NUMB(150, 900, 10) }, { name: 'zoom', selector: NUMB(1, 18) }, { name: 'dark_map', selector: OPT('auto', 'always', 'never') }];
   static getStubConfig(h, e) { return { entities: e.filter(x => x.startsWith('person.')).slice(0, 3) }; }
-  static css = '.mp{position:relative;overflow:hidden;background:#aab}.mp img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}.mp.dk img{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}.pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.pin .ico{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s));border:3px solid var(--pd-accent);background:var(--card-background-color,#222) center/cover;color:var(--pd-accent);box-shadow:0 3px 10px #0006}.pin span{font-size:calc(11px*var(--pd-s));font-weight:600;background:#000b;color:#fff;border-radius:8px;padding:1px 7px;white-space:nowrap}.att{position:absolute;right:6px;bottom:4px;font-size:10px;background:#fffc;color:#333;padding:0 5px;border-radius:5px}.ttl{position:absolute;left:12px;top:10px;z-index:2;background:#000b;color:#fff;padding:5px 14px;border-radius:99px;font-size:calc(13px*var(--pd-s));font-weight:600}';
+  static css = '.mp{position:relative;overflow:hidden;background:#aab;flex:1 1 auto;min-height:0}.mp img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}.mp.dk img{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}.pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.pin .ico{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s));border:3px solid var(--pd-accent);background:var(--card-background-color,#222) center/cover;color:var(--pd-accent);box-shadow:0 3px 10px #0006}.pin span{font-size:calc(11px*var(--pd-s));font-weight:600;background:#000b;color:#fff;border-radius:8px;padding:1px 7px;white-space:nowrap}.att{position:absolute;right:6px;bottom:4px;font-size:10px;background:#fffc;color:#333;padding:0 5px;border-radius:5px}.ttl{position:absolute;left:12px;top:10px;z-index:2;background:#000b;color:#fff;padding:5px 14px;border-radius:99px;font-size:calc(13px*var(--pd-s));font-weight:600}';
   _ents() { return (this._cfg.entities || []).map(x => norm(x).entity); }
-  _onStart() { watchWidth(this); }
   _body() {
-    const c = this._cfg, h = this._h, W = this._w || 420, Hh = c.height; this._items = [];
+    const c = this._cfg, h = this._h, W = this._fw || this.clientWidth || 420, Hh = this._fh || c.height; this._items = [];
     const P = (c.entities || []).map(norm).map(r => { const s = h.states[r.entity]; const la = s && num(s.attributes.latitude, NaN), lo = s && num(s.attributes.longitude, NaN); return isFinite(la) && isFinite(lo) ? { r, s, la, lo } : null; }).filter(Boolean);
     if (!P.length) return `<div class="pad"><div class="empty">No entities with a location</div></div>`;
     const wx = (lo, z) => ((lo + 180) / 360) * 256 * 2 ** z, wy = (la, z) => { const r = la * Math.PI / 180; return ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * 256 * 2 ** z; };
@@ -1025,7 +1045,7 @@ class PDMap extends PDCard {
     for (let tx = Math.floor(L0 / 256); tx <= Math.floor((L0 + W) / 256); tx++) for (let ty = Math.floor(T0 / 256); ty <= Math.floor((T0 + Hh) / 256); ty++) { if (ty < 0 || ty >= n) continue; tiles += `<img alt="" src="${esc(c.tile_url.replace('{z}', z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty).replace('{s}', 'a'))}" style="left:${tx * 256 - L0}px;top:${ty * 256 - T0}px">`; }
     const pins = P.map((p, i) => { const k = this._items.push(p.r) - 1, pic = p.s.attributes.entity_picture; return `<div class="pin" style="left:${xs[i] - L0}px;top:${ys[i] - T0}px" data-a data-k="${k}" data-e="${esc(p.r.entity)}"><div class="ico" style="${pic ? `background-image:url('${esc(h.hassUrl && pic.startsWith('/') ? h.hassUrl(pic) : pic)}')` : ''}">${pic ? '' : ic(p.r.entity, p.r.icon)}</div><span>${esc(p.r.name || nm(p.s, p.r.entity))}</span></div>`; }).join('');
     const dk = c.dark_map === 'always' || (c.dark_map === 'auto' && h.themes && h.themes.darkMode);
-    return `<div class="mp ${dk ? 'dk' : ''}" style="height:${Hh}px">${c.title ? `<div class="ttl">${esc(c.title)}</div>` : ''}${tiles}${pins}<div class="att">© OpenStreetMap</div></div>`;
+    return `<div class="mp ${dk ? 'dk' : ''}" data-fill style="height:${c.height}px">${c.title ? `<div class="ttl">${esc(c.title)}</div>` : ''}${tiles}${pins}<div class="att">© OpenStreetMap</div></div>`;
   }
 }
 

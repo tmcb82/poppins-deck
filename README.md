@@ -65,6 +65,45 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 Not replaced: Conditional (works fine inside `pd-grid-card`), Energy cards, Badges
 (use `pd-heading-card` badges or `pd-glance-card`).
 
+## Sections grid sizes
+
+Each card reports a default size to the sections layout (12 columns per section, rows
+of 56 px) and can be resized in the dashboard editor down to the minimum shown. Cards
+adapt to whatever size you choose:
+
+* **Scale to fit** (tile, button, entity, sensor, gauge, glance, light, thermostat,
+  humidifier, media, alarm, weather, clock): text, buttons and spacing scale up or down
+  to fill the cell. Scaling is limited so touch targets stay usable.
+* **Fill and scroll** (entities, filter, calendar, to-do, logbook, markdown, plant):
+  the list grows to the cell and scrolls inside it when there is more content.
+  Height `auto` (the default) shows everything.
+* **Fill** (history, map, picture, webpage, area): the chart, map or image stretches to
+  the cell. `height` is the size used when the layout doesn't set one.
+
+| Card | Default (columns × rows) | Minimum |
+| --- | --- | --- |
+| Tile | 6 × 2 (3 with a slider) | 4 × 1 |
+| Button | 4 × 3 | 3 × 2 |
+| Entity, Statistic | 6 × 2 | 3 × 2 |
+| Sensor | 6 × 3 | 3 × 2 |
+| Gauge | 6 × 3 | 3 × 2 |
+| Glance | 12 × 2 (3 with a title) | 4 × 1 |
+| Heading | 12 × 1 | 3 × 1 |
+| Light | 6 × 2 to 4, by features | 4 × 2 |
+| Thermostat | 12 × 4 | 3 × 2 |
+| Humidifier | 6 × 4 | 4 × 3 |
+| Media | 6 × 5 | 4 × 3 |
+| Alarm | 12 × 7 with keypad, 3 without | 6 × 3 |
+| Weather | 12 × 4 (2 without forecast) | 6 × 2 |
+| Clock | 12 × 2 | 4 × 1 |
+| History | 12 × 4 | 6 × 3 |
+| Picture | 12 × 4 | 3 × 2 |
+| Area | 12 × 3 | 4 × 2 |
+| Map | 12 × 5 | 4 × 2 |
+| Webpage | 12 × 6 | 3 × 2 |
+| Entities, Filter, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
+| Grid | 12 × auto | 3 × 1 |
+
 ## Examples
 
 ```yaml
