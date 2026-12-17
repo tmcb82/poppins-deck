@@ -1,0 +1,107 @@
+# Poppins Deck
+
+28 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+Poppins is embedded (no internet needed for the font). Every card has a visual editor and
+the same appearance options.
+
+## Install
+
+1. Copy `poppins-deck.js` to `/config/www/poppins-deck/poppins-deck.js`
+2. Settings > Dashboards > ⋮ > Resources > Add resource
+   URL `/local/poppins-deck/poppins-deck.js?v=1`, type **JavaScript module**
+   (bump `?v=` whenever you replace the file)
+3. Hard-refresh the tablet (or clear the app cache in the HA companion app)
+
+HACS users: add the folder as a custom repository of type *Dashboard*.
+Requires a current HA release (2024.8+ recommended) and a browser from 2023 or newer.
+
+## Options every card shares
+
+| Option | What it does |
+| --- | --- |
+| `color` | Accent color from the theme palette (`red`, `teal`, `amber`, ...) |
+| `custom_color` | Any color, e.g. `[255,120,0]` or `"#ff7800"`. Wins over `color` |
+| `background` | Card background (defaults to your theme card color) |
+| `text_color` | Main text color |
+| `variant` | `soft` (default tint), `solid` (filled when active) or `outline` |
+| `active_text_color` | Text color on a `solid` active card (default white) |
+| `size` | `compact`, `regular` (default) or `large` scales type and touch targets |
+| `radius` | Corner radius in px (default 24) |
+| `tap_action` / `hold_action` / `double_tap_action` | Standard HA actions. Default: toggle for switchable things, more-info otherwise; hold opens more-info |
+
+The editor shows all of these under *Appearance* and *Actions*. Per-row names and icons
+in list cards (`entities`, `glance`, `picture`) are set in the code editor with
+`- entity: light.x` / `name:` / `icon:`.
+
+## Which card replaces which
+
+| Home Assistant card | Poppins Deck card |
+| --- | --- |
+| Tile | `pd-tile-card` (adds a brightness / position / volume slider) |
+| Button | `pd-button-card` |
+| Entity | `pd-entity-card` |
+| Sensor | `pd-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
+| Gauge | `pd-gauge-card` (`min`, `max`, `severity`, `show_segments`) |
+| Glance | `pd-glance-card` (`columns`) |
+| Entities | `pd-entities-card` (`show_header_toggle`, `max_height`, section/divider rows) |
+| Entity filter | `pd-filter-card` (`domain` or `entities`, `state_filter`, `invert`) |
+| Heading | `pd-heading-card` (`badges`) |
+| Grid, Horizontal stack, Vertical stack | `pd-grid-card` (`mode: grid / vertical / horizontal`, `columns`, `gap`, `cards`) |
+| Light | `pd-light-card` (`colors` swatch list) |
+| Thermostat | `pd-thermostat-card` (`step`, `show_presets`) |
+| Humidifier | `pd-humidifier-card` |
+| Media control | `pd-media-card` |
+| Alarm panel | `pd-alarm-card` (`modes`, `show_keypad`, optional `code`) |
+| Weather forecast | `pd-weather-card` (`forecast_type`, `forecast_count`) |
+| Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`) |
+| History graph, Statistics graph | `pd-history-card` |
+| Statistic | `pd-statistic-card` (`stat_type`, `period`) |
+| Calendar | `pd-calendar-card` (agenda; per-calendar `color`) |
+| To-do list, Shopping list | `pd-todo-card` |
+| Logbook | `pd-logbook-card` |
+| Markdown | `pd-markdown-card` (templates supported) |
+| Webpage / Iframe | `pd-webpage-card` |
+| Picture, Picture entity, Picture glance, Picture elements | `pd-picture-card` (`image`, `entity`, `entities`, `elements` with `x`/`y` %) |
+| Area | `pd-area-card` (`toggle_domains`, `alert_classes`, `navigation_path`) |
+| Plant status | `pd-plant-card` (also `sensors:` list for any soil/plant sensors) |
+| Map | `pd-map-card` (OpenStreetMap tiles; `dark_map`, `zoom`, `tile_url`) |
+
+Not replaced: Conditional (works fine inside `pd-grid-card`), Energy cards, Badges
+(use `pd-heading-card` badges or `pd-glance-card`).
+
+## Examples
+
+```yaml
+type: custom:pd-light-card
+entity: light.kitchen
+colors: ["#ff5252", "#ffeb3b", "#2196f3", "#ffffff"]
+size: large
+```
+
+```yaml
+type: custom:pd-gauge-card
+entity: sensor.cpu_temperature
+min: 20
+max: 100
+show_segments: true
+severity:
+  - { from: 0, color: green }
+  - { from: 60, color: amber }
+  - { from: 80, color: red }
+```
+
+```yaml
+type: custom:pd-picture-card
+entity: camera.front_door
+entities: [lock.front_door, binary_sensor.front_door]
+```
+
+## Good to know
+
+- Sizes: cards are tuned for roughly 800 to 1280 px wide screens. If something feels
+  small or large on your tablet, set `size: large` or `size: compact` per card.
+- `pd-alarm-card` `code:` stores the code in plain text in your dashboard. Leave it empty
+  to type the code on the keypad.
+- `pd-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
+  Point `tile_url` at your own tile server to stay local.
+- Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.

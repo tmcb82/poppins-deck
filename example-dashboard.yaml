@@ -1,0 +1,53 @@
+# Example 8" tablet dashboard. Paste into: Dashboard > ⋮ > Raw configuration editor.
+# Replace the entity ids with your own.
+title: Home
+views:
+  - title: Home
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: custom:pd-clock-card
+            show_greeting: true
+            color: indigo
+          - type: custom:pd-weather-card
+            entity: weather.home
+          - type: custom:pd-calendar-card
+            title: Agenda
+            entities: [calendar.family]
+      - type: grid
+        cards:
+          - type: custom:pd-heading-card
+            title: Living room
+            icon: mdi:sofa
+            badges: [sensor.living_room_temperature]
+          - type: custom:pd-light-card
+            entity: light.living_room
+          - type: custom:pd-thermostat-card
+            entity: climate.living_room
+          - type: custom:pd-media-card
+            entity: media_player.living_room_tv
+      - type: grid
+        cards:
+          - type: custom:pd-heading-card
+            title: Quick controls
+            icon: mdi:flash
+          - type: custom:pd-grid-card
+            columns: 3
+            cards:
+              - type: custom:pd-button-card
+                entity: light.kitchen
+              - type: custom:pd-button-card
+                entity: switch.coffee_maker
+                color: orange
+              - type: custom:pd-button-card
+                entity: scene.movie_night
+                color: purple
+          - type: custom:pd-glance-card
+            entities: [binary_sensor.front_door, lock.front_door, sensor.living_room_temperature, person.todd]
+          - type: custom:pd-sensor-card
+            entity: sensor.living_room_temperature
+            color: teal
+          - type: custom:pd-alarm-card
+            entity: alarm_control_panel.home
