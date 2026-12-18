@@ -109,7 +109,7 @@ const L = {
   show_header_toggle: 'Show header toggle', max_height: 'Max height (px)', state_filter: 'Show when state is', domain: 'Domain (auto-list)', empty_text: 'Text when empty',
   step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', code_dialog: 'Code entry popup', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
   show_source: 'Show source picker', show_volume: 'Show volume', format: 'Time format', show_seconds: 'Show seconds', show_date: 'Show date', show_greeting: 'Show greeting',
-  greeting: 'Greeting text', timezone: 'Time zone', align: 'Alignment', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
+  greeting: 'Greeting text', timezone: 'Time zone', align: 'Position', show_weather: 'Show current weather', weather_entity: 'Weather entity', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
   aspect_ratio: 'Aspect ratio', area: 'Area', navigation_path: 'Navigation path', toggle_domains: 'Toggle domains', alert_classes: 'Alert device classes',
   temperature_entity: 'Temperature entity', humidity_entity: 'Humidity entity', forecast_type: 'Forecast type', forecast_count: 'Forecast items', show_details: 'Show details',
@@ -802,10 +802,19 @@ class PDWeather extends PDCard {
 /* ================= Clock ================= */
 class PDClock extends PDCard {
   static cols = 12; static rows = 2; static size = 2; static noVariant = true; static noActions = true; static minCols = 4; static fit = true; static fitMax = 1.6;
-  static defaults = { format: 'auto', show_seconds: false, show_date: true, show_greeting: false, align: 'left' };
-  static fields = [{ name: 'format', selector: OPT('auto', '12', '24') }, { name: 'show_seconds', selector: BOOL }, { name: 'show_date', selector: BOOL }, { name: 'show_greeting', selector: BOOL }, { name: 'greeting', selector: TEXT }, { name: 'timezone', selector: TEXT }, { name: 'align', selector: OPT('left', 'center') }];
-  static css = '.ck{display:flex;flex-direction:column;gap:2px;justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}';
-  _ents() { return []; }
+  static defaults = { format: 'auto', show_seconds: false, show_date: true, show_greeting: false, align: 'left', show_weather: false };
+  static fields = [{ name: 'format', selector: OPT('auto', '12', '24') }, { name: 'show_seconds', selector: BOOL }, { name: 'show_date', selector: BOOL }, { name: 'show_greeting', selector: BOOL }, { name: 'greeting', selector: TEXT }, { name: 'timezone', selector: TEXT }, { name: 'align', selector: OPT('left', 'center') },
+    { name: 'show_weather', selector: BOOL }, { name: 'weather_entity', selector: { entity: { domain: 'weather' } } }];
+  static css = '.ck{display:flex;flex-direction:column;gap:2px;justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}.pad.ck.wxrow{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(18px*var(--pd-s))}.cl{display:flex;flex-direction:column;gap:2px;min-width:0}.cw{display:flex;align-items:center;gap:calc(10px*var(--pd-s));padding-right:calc(18px*var(--pd-s));border-right:1px solid var(--pd-line);cursor:pointer;flex:none}.cw .wi{display:grid;place-items:center;--mdc-icon-size:calc(46px*var(--pd-s))}.cw .wv{font-size:calc(26px*var(--pd-s));font-weight:600;line-height:1.1;letter-spacing:-.02em}.cw .wc{font-size:calc(12.5px*var(--pd-s));color:var(--pd-mut);line-height:1.3}';
+  /* current weather: shown to the left of the time and date, only when Position is Left and a weather provider exists */
+  static hasWeather() { try { const h = document.querySelector('home-assistant'); return !!(h && h.hass && Object.keys(h.hass.states).some(i => i.startsWith('weather.'))); } catch (e) { return false; } }
+  static getConfigForm() {
+    const f = super.getConfigForm(), off = !PDClock.hasWeather();
+    return { ...f, schema: f.schema.map(it => (it.name === 'show_weather' || it.name === 'weather_entity' ? { ...it, disabled: off } : it)),
+      computeHelper: s => (s.name === 'show_weather' ? (PDClock.hasWeather() ? 'Shown to the left of the time and date when Position is Left' : 'No weather provider is configured. Add a weather integration to enable this.') : s.name === 'weather_entity' ? (PDClock.hasWeather() ? 'Leave empty to use your first weather entity' : '') : f.computeHelper(s)) };
+  }
+  _wxId() { const c = this._cfg, h = this._h; if (!c.show_weather || c.align === 'center' || !h) return ''; const id = c.weather_entity || Object.keys(h.states).find(i => i.startsWith('weather.')) || ''; return h.states[id] ? id : ''; }
+  _ents() { const id = this._wxId(); return id ? [id] : []; }
   _onStart() { this._iv = setInterval(() => this._tick(), 1000); }
   _onStop() { clearInterval(this._iv); }
   _parts() {
@@ -819,8 +828,11 @@ class PDClock extends PDCard {
     return { time: time.trim(), per: per.trim(), date, g };
   }
   _body() {
-    const c = this._cfg, p = this._parts();
-    return `<div class="pad ck ${c.align === 'center' ? 'center' : ''}">${c.show_greeting ? `<div class="gr">${esc(p.g)}</div>` : ''}<div class="tm"><span class="tt">${esc(p.time)}</span>${p.per ? `<small class="pr">${esc(p.per)}</small>` : ''}</div>${c.show_date ? `<div class="dt">${esc(p.date)}</div>` : ''}</div>`;
+    const c = this._cfg, h = this._h, p = this._parts(), wid = this._wxId();
+    const inner = `${c.show_greeting ? `<div class="gr">${esc(p.g)}</div>` : ''}<div class="tm"><span class="tt">${esc(p.time)}</span>${p.per ? `<small class="pr">${esc(p.per)}</small>` : ''}</div>${c.show_date ? `<div class="dt">${esc(p.date)}</div>` : ''}`;
+    if (!wid) return `<div class="pad ck ${c.align === 'center' ? 'center' : ''}">${inner}</div>`;
+    const s = h.states[wid], a = s.attributes, w = WX[s.state] || ['mdi:weather-cloudy', ''], tu = a.temperature_unit || h.config.unit_system.temperature;
+    return `<div class="pad ck wxrow"><div class="cw" data-a data-e="${esc(wid)}"><div class="wi" style="${w[1] ? `color:${w[1]}` : ''}">${mi(w[0])}</div><div><div class="wv">${a.temperature != null ? esc(Math.round(a.temperature) + tu) : '—'}</div><div class="wc">${esc(fmt(h, s))}</div></div></div><div class="cl">${inner}</div></div>`;
   }
   _tick() {
     if (!this._card || !this._h) return; const p = this._parts(), q = s => this._card.querySelector(s);
