@@ -48,7 +48,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Media control | `pd-media-card` |
 | Alarm panel | `pd-alarm-card` (`modes`, `code_dialog`). When the panel needs a code, Arm and Disarm open the card's own popup: a ten-key pad for numeric codes and the tablet keyboard never opens by itself (a text code gets a field you tap to type in). `code_dialog: ha` uses Home Assistant's own enter-code popup instead, which opens the tablet keyboard |
 | Weather forecast | `pd-weather-card` (`forecast_type`, `forecast_count`) |
-| Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits to the left of the time and date (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
+| Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
 | History graph, Statistics graph | `pd-history-card` |
 | Statistic | `pd-statistic-card` (`stat_type`, `period`) |
 | Calendar | `pd-calendar-card` (agenda) |
