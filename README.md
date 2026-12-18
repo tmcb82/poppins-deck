@@ -21,7 +21,7 @@ Requires a current HA release (2024.8+ recommended) and a browser from 2023 or n
 | Option | What it does |
 | --- | --- |
 | `variant` | `soft` (default tint), `solid` (filled when active) or `outline` (cards with an on/off state) |
-| `size` | `compact`, `regular` (default) or `large` scales type and touch targets |
+| `size` | `compact`, `regular` (default) or `large`. In an auto-height layout it scales type and touch targets. In a fixed grid cell the scale-to-fit cards fill about 82% / 92% / 100% of the cell |
 | `radius` | Corner radius in px (default 24) |
 | `tap_action` / `hold_action` / `double_tap_action` | Standard HA actions. Default: toggle for switchable things, more-info otherwise; hold opens more-info |
 
@@ -44,7 +44,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Heading | `pd-heading-card` (`badges`) |
 | Grid, Horizontal stack, Vertical stack | `pd-grid-card` (`mode: grid / vertical / horizontal`, `columns`, `gap`, `cards`) |
 | Light | `pd-light-card` (`colors` swatch list) |
-| Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 4 rows and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
+| Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 5 rows with the mode buttons shown (4 rows with `show_modes: false`, one more with `show_presets`) and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
 | Humidifier | `pd-humidifier-card` |
 | Media control | `pd-media-card` |
 | Alarm panel | `pd-alarm-card` (`modes`, `show_keypad`, optional `code`) |
@@ -90,7 +90,7 @@ adapt to whatever size you choose:
 | Glance | 12 × 2 (3 with a title) | 4 × 1 |
 | Heading | 12 × 1 | 3 × 1 |
 | Light | 6 × 2 to 4, by features | 4 × 2 |
-| Thermostat | 12 × 4 | 3 × 2 |
+| Thermostat | 12 × 5 (4 without mode buttons) | 3 × 2 |
 | Humidifier | 6 × 4 | 4 × 3 |
 | Media | 6 × 5 | 4 × 3 |
 | Alarm | 12 × 7 with keypad, 3 without | 6 × 3 |

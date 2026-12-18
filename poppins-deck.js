@@ -263,7 +263,10 @@ class PDCard extends HTMLElement {
       const base = { compact: 0.88, regular: 1, large: 1.14 }[this._cfg.size] || 1, st = this.style; st.setProperty('--pd-s', base);
       const H = this.clientHeight, W = this.clientWidth; if (!H || !W) return;
       root.style.height = 'auto'; const nat = root.offsetHeight; root.style.height = '';
-      let f = nat > 0 ? (H - 2) / nat : 1; f = clamp(f, C.fitMin, C.fitMax); if (Math.abs(f - 1) < 0.03) f = 1;
+      /* size picks how much of the cell the content fills: compact 82%, regular 92%, large 100%.
+         In an auto-height layout (cell height == content height) it falls back to the plain size multiplier. */
+      const fr = (H - 2) / (nat || 1), K = { compact: 0.82, regular: 0.92, large: 1 }[this._cfg.size] || 0.92;
+      let f = Math.abs(fr - 1) < 0.03 ? 1 : (clamp(base * fr, C.fitMin, C.fitMax) * K) / base;
       st.setProperty('--pd-s', +(base * f).toFixed(3));
       let g = 1;
       if (root.clientHeight > 0 && root.scrollHeight > root.clientHeight + 1) g = Math.min(g, root.clientHeight / root.scrollHeight);
@@ -321,8 +324,9 @@ class PDCard extends HTMLElement {
   getCardSize() { return this.constructor.size || 2; }
   getGridOptions() { const C = this.constructor; return { columns: C.cols ?? 12, min_columns: C.minCols ?? 3, min_rows: C.minRows ?? 1, rows: (this._gridRows && this._h && this._cfg ? this._gridRows() : C.rows) ?? 'auto' }; }
   static getConfigForm() {
-    const C = this;
-    return { schema: [...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])], computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
+    const C = this, D = { size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
+    const withDefaults = list => list.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) } : D[it.name] !== undefined && it.default === undefined ? { ...it, default: D[it.name] } : it));
+    return { schema: withDefaults([...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])]), computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
   }
   static getStubConfig(h, ents) { return this.need === 'entity' ? { entity: pick(ents || [], this.doms) } : {}; }
 }
@@ -563,7 +567,7 @@ class PDLight extends PDCard {
   static defaults = { show_brightness: true, show_color_temp: true, show_colors: true, colors: ['#ff5252', '#ff9800', '#ffeb3b', '#4caf50', '#00bcd4', '#2196f3', '#9c27b0', '#e91e63'] };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'light' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'show_brightness', selector: BOOL }, { name: 'show_color_temp', selector: BOOL }, { name: 'show_colors', selector: BOOL }];
-  static css = '.hd{display:flex;align-items:center;gap:12px;margin-bottom:calc(14px*var(--pd-s))}.hd .sw{align-self:flex-end;margin-bottom:calc(2px*var(--pd-s))}.hd .nm2{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}.lc{display:flex;flex-direction:column;gap:calc(12px*var(--pd-s))}.sws{display:flex;justify-content:space-between;gap:6px}.sc{flex:1;max-width:calc(52px*var(--pd-s));aspect-ratio:1;border-radius:50%;border:2px solid var(--pd-line);cursor:pointer;padding:0;transition:transform .1s}.sc:active{transform:scale(.88)}.dim{opacity:.55}';
+  static css = '.hd{position:relative;display:flex;align-items:center;gap:12px;margin-bottom:calc(18px*var(--pd-s))}.hd .sw{position:absolute;right:0;bottom:calc(-10px*var(--pd-s));z-index:1}.lc{display:flex;flex-direction:column;gap:calc(12px*var(--pd-s))}.sws{display:flex;justify-content:space-between;gap:6px}.sc{flex:1;max-width:calc(52px*var(--pd-s));aspect-ratio:1;border-radius:50%;border:2px solid var(--pd-line);cursor:pointer;padding:0;transition:transform .1s}.sc:active{transform:scale(.88)}.dim{opacity:.55}';
   _gridRows() { const s = this._s(), c = this._cfg; if (!s) return 3; const md = s.attributes.supported_color_modes || []; let h = 76; if (md.some(m => m !== 'onoff') && c.show_brightness) h += 58; if (md.includes('color_temp') && c.show_color_temp) h += 56; if (md.some(m => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m)) && c.show_colors) h += 64; return Math.max(2, Math.ceil((h + 8) / 64 - 0.1)); }
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { const s = this._s(); return s && s.state === 'on' ? 'on' : ''; }
@@ -573,7 +577,7 @@ class PDLight extends PDCard {
     const a = s.attributes, md = a.supported_color_modes || [], on = s.state === 'on', pct = on ? Math.round((a.brightness || 0) / 2.55) : 0;
     const bri = md.some(m => m !== 'onoff'), ct = md.includes('color_temp'), col = md.some(m => ['hs', 'rgb', 'rgbw', 'rgbww', 'xy'].includes(m));
     const mn = a.min_color_temp_kelvin || 2000, mx = a.max_color_temp_kelvin || 6500, kv = a.color_temp_kelvin || Math.round((mn + mx) / 2);
-    return `<div class="pad"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 nm2">${esc(c.name || nm(s, c.entity))}</div><div class="t2 pct">${on ? (bri ? pct + '%' : 'On') : esc(fmt(this._h, s))}</div></div><div class="sw ${on ? 'on' : ''}" data-do="tg" data-e="${esc(c.entity)}" data-stop role="switch"></div></div>
+    return `<div class="pad"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 pct">${on ? (bri ? pct + '%' : 'On') : esc(fmt(this._h, s))}</div></div><div class="sw ${on ? 'on' : ''}" data-do="tg" data-e="${esc(c.entity)}" data-stop role="switch"></div></div>
 <div class="lc ${s.state === 'unavailable' ? 'dim' : ''}">${bri && c.show_brightness ? `<input class="rng" type="range" min="1" max="100" value="${pct || 1}" style="--v:${pct}%" data-sl="bri" aria-label="Brightness">` : ''}${ct && c.show_color_temp ? `<input class="rng ct" type="range" min="${mn}" max="${mx}" value="${kv}" data-sl="ct" aria-label="Color temperature">` : ''}${col && c.show_colors ? `<div class="sws">${(c.colors || []).map(x => `<button class="sc" style="background:${esc(x)}" data-do="col" data-c="${esc(x)}" aria-label="${esc(x)}"></button>`).join('')}</div>` : ''}</div></div>`;
   }
   _onInput(el, v) { if (el.dataset.sl === 'bri') { const p = this._card.querySelector('.pct'); if (p) p.textContent = v + '%'; } }
@@ -586,10 +590,12 @@ const HVAC_ICON = { off: 'mdi:power', heat: 'mdi:fire', cool: 'mdi:snowflake', h
 /* the card color follows the selected mode, not whether the system is running */
 const HVAC_COLOR = { heat: 'var(--deep-orange-color,#ff5722)', cool: 'var(--blue-color,#2196f3)', heat_cool: 'var(--purple-color,#9c27b0)', auto: 'var(--green-color,#4caf50)', dry: 'var(--amber-color,#ffc107)', fan_only: 'var(--teal-color,#009688)' };
 class PDThermostat extends PDCard {
-  static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true; static cols = 12; static rows = 4; static minCols = 3; static minRows = 2; static fit = true; static fitMax = 1.5; static fitMin = 0.6;
+  static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true; static cols = 12; static rows = 4; static minCols = 3; static minRows = 2; static fit = true; static fitMax = 1.3; static fitMin = 0.6;
   static defaults = { show_modes: true, show_presets: false };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'climate' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(0.1, 5, 0.1) }, { name: 'show_modes', selector: BOOL }, { name: 'show_presets', selector: BOOL }];
-  static css = STEP_CSS + '.th{gap:calc(10px*var(--pd-s))}.th .ii{display:inline-flex;align-items:center;gap:3px;vertical-align:middle;--mdc-icon-size:calc(15px*var(--pd-s))}.th .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.th .big2{display:flex;justify-content:center;gap:calc(22px*var(--pd-s));margin:0}.th .tv{font-size:calc(46px*var(--pd-s))}.th .tv.offl{color:var(--pd-mut)}.th .btn.rd{width:calc(48px*var(--pd-s));height:calc(48px*var(--pd-s))}.th .dual .tv{font-size:calc(34px*var(--pd-s));min-width:calc(70px*var(--pd-s))}.th .dual .btn.rd{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s))}.th .modes{margin:0}.th .modes .btn{min-height:calc(50px*var(--pd-s))}.th .chips.pre{margin:0}ha-card.hc{background-image:linear-gradient(135deg,color-mix(in srgb,var(--deep-orange-color,#ff5722) 24%,transparent),transparent 48%,transparent 52%,color-mix(in srgb,var(--blue-color,#2196f3) 24%,transparent))}';
+  static css = STEP_CSS + '.th{gap:calc(10px*var(--pd-s))}.th .ii{display:inline-flex;align-items:center;gap:4px;vertical-align:middle;--mdc-icon-size:calc(17px*var(--pd-s))}.th .mid{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}.th .big2{display:flex;justify-content:center;gap:calc(22px*var(--pd-s));margin:0}.th .tv{font-size:calc(42px*var(--pd-s))}.th .tv span{font-size:calc(18px*var(--pd-s))}.th .hd .t2{font-size:calc(14px*var(--pd-s))}.th .tv.offl{color:var(--pd-mut)}.th .btn.rd{width:calc(48px*var(--pd-s));height:calc(48px*var(--pd-s))}.th .dual .tv{font-size:calc(31px*var(--pd-s));min-width:calc(66px*var(--pd-s))}.th .dual .btn.rd{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s))}.th .modes{margin:0}.th .modes .btn{min-height:calc(50px*var(--pd-s))}.th .chips.pre{margin:0}ha-card.hc{background-image:linear-gradient(135deg,color-mix(in srgb,var(--deep-orange-color,#ff5722) 24%,transparent),transparent 48%,transparent 52%,color-mix(in srgb,var(--blue-color,#2196f3) 24%,transparent))}';
+  /* default height: 4 rows, plus one row when the HVAC mode buttons are shown (and one more for presets) so the text never has to shrink */
+  _gridRows() { const c = this._cfg; return 4 + (c.show_modes ? 1 : 0) + (c.show_modes && c.show_presets ? 1 : 0); }
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { const s = this._s(); if (!s || s.state === 'off' || s.state === 'unavailable') return ''; return s.state === 'heat_cool' ? 'on hc' : 'on'; }
   _accent() { const s = this._s(); return (s && HVAC_COLOR[s.state]) || 'var(--disabled-color,#9e9e9e)'; }
