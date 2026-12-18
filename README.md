@@ -9,13 +9,8 @@ the same appearance options. Colors come from your theme and from the entity its
 
 1. Copy `poppins-deck.js` to `/config/www/poppins-deck/poppins-deck.js`
 2. Settings > Dashboards > ⋮ > Resources > Add resource
-   URL `/local/poppins-deck/poppins-deck.js?v=1`, type **JavaScript module**
-   (bump `?v=` whenever you replace the file)
-3. Hard-refresh the tablet (or clear the app cache in the HA companion app)
-4. Check it loaded: open the browser console and look for `POPPINS DECK v1.1.0`, or run
-   `customElements.get('pd-alarm-card').version`. If you see an older version (or none),
-   the old file is still cached: bump the number in `?v=` (for example `?v=2`) in the
-   resource URL and refresh again.
+   URL `/local/poppins-deck/poppins-deck.js`, type **JavaScript module**
+3. Hard-refresh the tablet (or clear the app cache in the HA companion app). Do the same after you replace the file with a newer copy, since browsers keep the old one cached
 
 HACS users: add the folder as a custom repository of type *Dashboard*.
 Requires a current HA release (2024.8+ recommended) and a browser from 2023 or newer.
@@ -51,7 +46,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 5 rows with the mode buttons shown, 3 rows with neither mode buttons nor presets (4 with presets only, 6 with both) and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
 | Humidifier | `pd-humidifier-card` |
 | Media control | `pd-media-card` |
-| Alarm panel | `pd-alarm-card` (`modes`). Arm and Disarm open Home Assistant's own code dialog when the panel needs a code |
+| Alarm panel | `pd-alarm-card` (`modes`). When the panel needs a code, Arm and Disarm open Home Assistant's own enter-code popup (native number pad for numeric codes). Older Home Assistant versions without that popup open the entity dialog instead |
 | Weather forecast | `pd-weather-card` (`forecast_type`, `forecast_count`) |
 | Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`) |
 | History graph, Statistics graph | `pd-history-card` |
