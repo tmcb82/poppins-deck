@@ -107,7 +107,7 @@ const L = {
   show_slider: 'Show slider', secondary_attribute: 'Secondary attribute', show_last_changed: 'Show last changed', unit: 'Unit override', hours: 'Hours of history',
   show_range: 'Show min / max', graph: 'Graph style', min: 'Minimum', max: 'Maximum', show_segments: 'Show colored segments', columns: 'Columns', gap: 'Gap (px)', mode: 'Layout',
   show_header_toggle: 'Show header toggle', max_height: 'Max height (px)', state_filter: 'Show when state is', domain: 'Domain (auto-list)', empty_text: 'Text when empty',
-  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
+  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', code_dialog: 'Code entry popup', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
   show_source: 'Show source picker', show_volume: 'Show volume', format: 'Time format', show_seconds: 'Show seconds', show_date: 'Show date', show_greeting: 'Show greeting',
   greeting: 'Greeting text', timezone: 'Time zone', align: 'Alignment', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
@@ -688,11 +688,52 @@ class PDMedia extends PDCard {
 /* ================= Alarm panel ================= */
 const ALARM = { disarmed: ['mdi:shield-off-outline', 'green'], armed_home: ['mdi:shield-home', 'red'], armed_away: ['mdi:shield-lock', 'red'], armed_night: ['mdi:shield-moon', 'red'], armed_vacation: ['mdi:shield-airplane', 'red'], armed_custom_bypass: ['mdi:shield-star', 'red'], pending: ['mdi:shield-outline', 'orange'], arming: ['mdi:shield-sync-outline', 'orange'], disarming: ['mdi:shield-sync-outline', 'orange'], triggered: ['mdi:bell-ring', 'red'] };
 const ARM = { home: [1, 'alarm_arm_home', 'mdi:home-lock', 'Home'], away: [2, 'alarm_arm_away', 'mdi:lock', 'Away'], night: [4, 'alarm_arm_night', 'mdi:weather-night', 'Night'], vacation: [32, 'alarm_arm_vacation', 'mdi:airplane', 'Vacation'], custom: [16, 'alarm_arm_custom_bypass', 'mdi:shield-star', 'Custom'] };
+/* Self-contained "enter code" popup. Used when this Home Assistant has no built-in enter-code popup for custom cards,
+   or when the card is set to always use its own. A ten-key pad for numeric codes, a normal field for text codes. */
+function codePopup(o) {
+  return new Promise(resolve => {
+    const host = document.createElement('div'); host.setAttribute('data-pd-popup', ''); host.style.cssText = 'position:fixed;inset:0;z-index:2147483000';
+    const root = host.attachShadow({ mode: 'open' }), num = o.format === 'number', keys = num ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, '⌫'] : [];
+    root.innerHTML = `<style>
+.ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);font-family:'Poppins',system-ui,sans-serif;color:var(--primary-text-color,#fff)}
+.b{width:min(92vw,340px);max-height:94vh;overflow:auto;box-sizing:border-box;padding:22px;border-radius:28px;background:var(--card-background-color,#1f1f23);box-shadow:0 12px 40px rgba(0,0,0,.5)}
+.t{font-size:20px;font-weight:600;line-height:1.25}.s{font-size:13px;color:var(--secondary-text-color,#aaa);margin-top:2px}
+input{width:100%;box-sizing:border-box;margin:16px 0 0;height:52px;border-radius:16px;border:2px solid var(--divider-color,#444);background:transparent;color:inherit;font:inherit;font-size:22px;letter-spacing:6px;text-align:center;outline:none}
+input:focus{border-color:var(--primary-color,#03a9f4)}
+.err{min-height:22px;margin:4px 0 4px;font-size:13px;color:var(--error-color,#f44336);text-align:center}
+.kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+button{font:inherit;cursor:pointer;border:0;color:inherit;-webkit-tap-highlight-color:transparent}
+.k{height:54px;border-radius:18px;font-size:20px;font-weight:500;background:color-mix(in srgb,var(--primary-text-color,#fff) 10%,transparent)}
+.k:active{transform:scale(.94)}
+.a{display:flex;gap:10px;margin-top:16px}.a button{flex:1;height:48px;border-radius:16px;font-size:15px;font-weight:600}
+.c{background:transparent;color:var(--primary-color,#03a9f4)}
+.ok{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}.ok[disabled]{opacity:.5}
+</style><div class="ov"><div class="b" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><div class="t">${esc(o.title)}</div>${o.sub ? `<div class="s">${esc(o.sub)}</div>` : ''}<input type="password" autocomplete="off" aria-label="Code" ${num ? 'readonly inputmode="none"' : ''}><div class="err" role="alert"></div>${num ? `<div class="kp">${keys.map(k => `<button class="k" data-k="${k}" aria-label="${k === 'C' ? 'Clear' : k === '⌫' ? 'Backspace' : k}">${k}</button>`).join('')}</div>` : ''}<div class="a"><button class="c" data-x="cancel">Cancel</button><button class="ok" data-x="ok">${esc(o.label)}</button></div></div></div>`;
+    const input = root.querySelector('input'), err = root.querySelector('.err'), ok = root.querySelector('.ok'); let busy = false;
+    const close = v => { document.removeEventListener('keydown', onKey, true); host.remove(); resolve(v); };
+    const submit = async () => {
+      if (busy || !input.value) return; busy = true; ok.disabled = true; err.textContent = '';
+      try { await o.submit(input.value); close(input.value); } catch (e) { err.textContent = (e && e.message) || 'Wrong code'; input.value = ''; busy = false; ok.disabled = false; if (!num) input.focus(); }
+    };
+    const add = d => { if (input.value.length < 12) input.value += d; err.textContent = ''; };
+    root.addEventListener('click', e => {
+      const k = e.target.closest('[data-k]'); if (k) { const v = k.dataset.k; if (v === 'C') input.value = ''; else if (v === '⌫') input.value = input.value.slice(0, -1); else add(v); return; }
+      const x = e.target.closest('[data-x]'); if (x) { if (x.dataset.x === 'ok') submit(); else close(null); return; }
+      if (e.target.classList.contains('ov')) close(null);
+    });
+    const onKey = e => {
+      if (e.key === 'Escape') { e.preventDefault(); close(null); } else if (e.key === 'Enter') { e.preventDefault(); submit(); }
+      else if (num) { if (/^\d$/.test(e.key)) { add(e.key); e.preventDefault(); } else if (e.key === 'Backspace') { input.value = input.value.slice(0, -1); e.preventDefault(); } }
+    };
+    document.addEventListener('keydown', onKey, true); document.body.appendChild(host); if (!num) setTimeout(() => input.focus(), 50);
+  });
+}
 class PDAlarm extends PDCard {
   static need = 'entity'; static doms = ['alarm_control_panel']; static size = 3; static noVariant = true; static noActions = true; static cols = 12; static rows = 3; static minCols = 4; static minRows = 2; static fit = true;
-  static defaults = { modes: ['home', 'away', 'night'] };
+  static defaults = { modes: ['home', 'away', 'night'], code_dialog: 'auto' };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
-    { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } }];
+    { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } },
+    { name: 'code_dialog', selector: OPT({ value: 'auto', label: "Home Assistant's popup (card's own if unavailable)" }, { value: 'card', label: "Card's own popup" }) }];
   static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}';
   _s() { return this._h.states[this._cfg.entity]; }
   _accent() { const s = this._s(), m = s && ALARM[s.state]; return m ? `var(--${m[1]}-color)` : null; }
@@ -705,20 +746,27 @@ class PDAlarm extends PDCard {
     else acts = (c.modes || []).filter(k => ARM[k] && (f & ARM[k][0])).map(k => `<button class="btn" data-do="arm" data-svc="${ARM[k][1]}">${mi(ARM[k][2])}<span>${ARM[k][3]}</span></button>`).join('');
     return `<div class="pad al"><div class="st" data-a data-e="${esc(c.entity)}"><div class="ico xl on">${mi(m[0])}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="title">${esc(fmt(h, s))}</div></div></div><div class="acts">${acts}</div></div>`;
   }
-  /* When the panel needs a code, open Home Assistant's own "enter code" popup (the same one the tile card's alarm buttons use),
-     which shows the native number pad for numeric codes. Older Home Assistant versions without that helper fall back to the entity dialog.
-     When no code is needed, call the service directly. */
+  /* When the panel needs a code: open Home Assistant's own "enter code" popup (the one the tile card's alarm buttons use, native number pad for numeric codes).
+     If this Home Assistant has no such popup for custom cards, or code_dialog is "card", open the card's own popup. With no code needed, call the service directly. */
   async _do(n, el) {
     if (n !== 'arm') return;
-    const c = this._cfg, h = this._h, a = this._s().attributes, svc = el.dataset.svc, need = svc === 'alarm_disarm' || a.code_arm_required !== false;
+    const c = this._cfg, h = this._h, s = this._s(), a = s.attributes, svc = el.dataset.svc, need = svc === 'alarm_disarm' || a.code_arm_required !== false;
     const send = code => h.callService('alarm_control_panel', svc, { entity_id: c.entity, ...(code ? { code } : {}) });
     if (!(a.code_format && need)) return send();
-    let helpers = null; try { helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; } catch (e) { /* fall through to the fallback */ }
-    if (!helpers || !helpers.showEnterCodeDialog) { fire(this, 'hass-more-info', { entityId: c.entity }); return; }
     const key = svc.replace('alarm_', ''), label = (h.localize && h.localize('ui.card.alarm_control_panel.' + key)) || (key === 'disarm' ? 'Disarm' : cap(key));
-    let done = false; const finish = code => { if (done) return; done = true; if (code != null && code !== '') send(String(code)); };
-    const r = helpers.showEnterCodeDialog(this, { codeFormat: a.code_format, title: label, submitText: label, submit: code => finish(code), cancel: () => { done = true; } });
-    if (r && typeof r.then === 'function') r.then(code => finish(code), () => { });
+    const failed = e => fire(this, 'hass-notification', { message: (e && e.message) || 'The alarm did not accept that code' });
+    if (c.code_dialog !== 'card') {
+      let helpers = null; try { helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; } catch (e) { /* use the card's popup */ }
+      if (helpers && helpers.showEnterCodeDialog) {
+        try {
+          let done = false; const finish = code => { if (done) return; done = true; if (code != null && code !== '') Promise.resolve(send(String(code))).catch(failed); };
+          const r = helpers.showEnterCodeDialog(this, { codeFormat: a.code_format, title: label, submitText: label, submit: code => finish(code), cancel: () => { done = true; } });
+          if (r && typeof r.then === 'function') r.then(code => finish(code), () => { });
+          return;
+        } catch (e) { console.warn('pd-alarm-card: Home Assistant code popup failed, using the card popup', e); }
+      }
+    }
+    await codePopup({ title: label, sub: c.name || nm(s, c.entity), format: a.code_format, label, submit: code => send(code) });
   }
 }
 
