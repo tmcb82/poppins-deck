@@ -47,7 +47,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 | Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 5 rows with the mode buttons shown, 3 rows with neither mode buttons nor presets (4 with presets only, 6 with both) and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
 | Humidifier | `pd-humidifier-card` |
 | Media control | `pd-media-card` |
-| Alarm panel | `pd-alarm-card` (`modes`, `show_keypad`, optional `code`) |
+| Alarm panel | `pd-alarm-card` (`modes`). Arm and Disarm open Home Assistant's own code dialog when the panel needs a code |
 | Weather forecast | `pd-weather-card` (`forecast_type`, `forecast_count`) |
 | Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`) |
 | History graph, Statistics graph | `pd-history-card` |
@@ -93,7 +93,7 @@ adapt to whatever size you choose:
 | Thermostat | 12 × 5 (3 without mode buttons or presets) | 3 × 2 |
 | Humidifier | 6 × 4 | 4 × 3 |
 | Media | 6 × 5 | 4 × 3 |
-| Alarm | 12 × 7 with keypad, 3 without | 6 × 3 |
+| Alarm | 12 × 3 | 4 × 2 |
 | Weather | 12 × 4 (2 without forecast) | 6 × 2 |
 | Clock | 12 × 2 | 4 × 1 |
 | History | 12 × 4 | 6 × 3 |
@@ -135,8 +135,7 @@ entities: [lock.front_door, binary_sensor.front_door]
 
 - Sizes: cards are tuned for roughly 800 to 1280 px wide screens. If something feels
   small or large on your tablet, set `size: large` or `size: compact` per card.
-- `pd-alarm-card` `code:` stores the code in plain text in your dashboard. Leave it empty
-  to type the code on the keypad.
+- `pd-alarm-card` `code:` is optional. If you set it, the card calls the service directly and skips Home Assistant's popup, and the code is stored in plain text in your dashboard. Leave it empty to use the popup.
 - `pd-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
   Point `tile_url` at your own tile server to stay local.
 - Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.

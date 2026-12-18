@@ -114,7 +114,7 @@ const L = {
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
   aspect_ratio: 'Aspect ratio', area: 'Area', navigation_path: 'Navigation path', toggle_domains: 'Toggle domains', alert_classes: 'Alert device classes',
   temperature_entity: 'Temperature entity', humidity_entity: 'Humidity entity', forecast_type: 'Forecast type', forecast_count: 'Forecast items', show_details: 'Show details',
-  stat_type: 'Statistic', period: 'Period', zoom: 'Zoom', dark_map: 'Dark map', modes: 'Modes shown', code: 'Stored code (optional)', show_keypad: 'Show keypad',
+  stat_type: 'Statistic', period: 'Period', zoom: 'Zoom', dark_map: 'Dark map', modes: 'Modes shown', code: 'Stored code (optional, skips the popup)',
   decimals: 'Decimals', card: 'Show card background', cards: 'Cards', invert: 'Invert filter', show_toggle: 'Show switch', line_width: 'Line width', badges: 'Badges', sensors: 'Sensors',
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
@@ -690,31 +690,28 @@ class PDMedia extends PDCard {
 const ALARM = { disarmed: ['mdi:shield-off-outline', 'green'], armed_home: ['mdi:shield-home', 'red'], armed_away: ['mdi:shield-lock', 'red'], armed_night: ['mdi:shield-moon', 'red'], armed_vacation: ['mdi:shield-airplane', 'red'], armed_custom_bypass: ['mdi:shield-star', 'red'], pending: ['mdi:shield-outline', 'orange'], arming: ['mdi:shield-sync-outline', 'orange'], disarming: ['mdi:shield-sync-outline', 'orange'], triggered: ['mdi:bell-ring', 'red'] };
 const ARM = { home: [1, 'alarm_arm_home', 'mdi:home-lock', 'Home'], away: [2, 'alarm_arm_away', 'mdi:lock', 'Away'], night: [4, 'alarm_arm_night', 'mdi:weather-night', 'Night'], vacation: [32, 'alarm_arm_vacation', 'mdi:airplane', 'Vacation'], custom: [16, 'alarm_arm_custom_bypass', 'mdi:shield-star', 'Custom'] };
 class PDAlarm extends PDCard {
-  static need = 'entity'; static doms = ['alarm_control_panel']; static size = 5; static noVariant = true; static noActions = true; static cols = 12; static minCols = 6; static minRows = 3; static fit = true;
-  _gridRows() { const s = this._h.states[this._cfg.entity]; return s && s.attributes.code_format && !this._cfg.code && this._cfg.show_keypad ? 7 : 3; }
-  static defaults = { modes: ['home', 'away', 'night'], show_keypad: true };
+  static need = 'entity'; static doms = ['alarm_control_panel']; static size = 3; static noVariant = true; static noActions = true; static cols = 12; static rows = 3; static minCols = 4; static minRows = 2; static fit = true;
+  static defaults = { modes: ['home', 'away', 'night'] };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
-    { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } }, { name: 'show_keypad', selector: BOOL }, { name: 'code', selector: TEXT }];
-  static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.kp{display:flex;flex-direction:column;gap:calc(10px*var(--pd-s))}.dots{height:calc(40px*var(--pd-s));display:flex;align-items:center;justify-content:center;border-radius:calc(14px*var(--pd-s));background:var(--pd-soft);letter-spacing:6px;font-size:calc(18px*var(--pd-s));font-weight:600}.keys{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(8px*var(--pd-s))}.key{font-size:calc(18px*var(--pd-s));font-weight:500;min-height:calc(50px*var(--pd-s))}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}@container (min-width:520px){.al.wide{flex-direction:row;align-items:stretch}.al.wide>*{flex:1}}';
+    { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } }, { name: 'code', selector: TEXT }];
+  static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}';
   _s() { return this._h.states[this._cfg.entity]; }
   _accent() { const s = this._s(), m = s && ALARM[s.state]; return m ? `var(--${m[1]}-color)` : null; }
   _cls() { const s = this._s(); return s && s.state === 'triggered' ? 'pulse' : ''; }
-  _setup() { this._code = ''; }
   _body() {
     const c = this._cfg, h = this._h, s = this._s(); if (!s) return missing(c.entity);
-    const a = s.attributes, f = a.supported_features || 0, m = ALARM[s.state] || ['mdi:shield', 'grey'], armed = s.state !== 'disarmed', needCode = !!a.code_format && !c.code;
-    const keypad = needCode && c.show_keypad ? `<div class="kp"><div class="dots">${this._code ? '●'.repeat(this._code.length) : `<span class="t2" style="letter-spacing:0">Enter code</span>`}</div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 'C', 0, '⌫'].map(k => `<button class="btn key" data-do="key" data-v="${k}">${k}</button>`).join('')}</div></div>` : '';
+    const a = s.attributes, f = a.supported_features || 0, m = ALARM[s.state] || ['mdi:shield', 'grey'], armed = s.state !== 'disarmed';
     let acts;
     if (armed) acts = `<button class="btn" style="min-height:calc(60px*var(--pd-s));flex:1;background:var(--pd-accent);color:var(--pd-on)" data-do="arm" data-svc="alarm_disarm">${mi('mdi:shield-off')}Disarm</button>`;
     else acts = (c.modes || []).filter(k => ARM[k] && (f & ARM[k][0])).map(k => `<button class="btn" data-do="arm" data-svc="${ARM[k][1]}">${mi(ARM[k][2])}<span>${ARM[k][3]}</span></button>`).join('');
-    return `<div class="pad"><div class="al ${keypad ? 'wide' : ''}"><div class="al"><div class="st" data-a data-e="${esc(c.entity)}"><div class="ico xl on">${mi(m[0])}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="title">${esc(fmt(h, s))}</div></div></div><div class="acts">${acts}</div></div>${keypad}</div></div>`;
+    return `<div class="pad al"><div class="st" data-a data-e="${esc(c.entity)}"><div class="ico xl on">${mi(m[0])}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="title">${esc(fmt(h, s))}</div></div></div><div class="acts">${acts}</div></div>`;
   }
+  /* When the panel needs a code, hand over to Home Assistant's own dialog (it has the keypad). With no code needed, or a stored `code`, call the service directly. */
   _do(n, el) {
-    if (n === 'key') { const v = el.dataset.v; if (v === 'C') this._code = ''; else if (v === '⌫') this._code = this._code.slice(0, -1); else if (this._code.length < 12) this._code += v; this._render(); }
-    else if (n === 'arm') {
-      const a = this._s().attributes, code = this._cfg.code || this._code, need = el.dataset.svc === 'alarm_disarm' || a.code_arm_required !== false;
-      this._h.callService('alarm_control_panel', el.dataset.svc, { entity_id: this._cfg.entity, ...(code && need ? { code } : {}) }); this._code = ''; this._render();
-    }
+    if (n !== 'arm') return;
+    const c = this._cfg, a = this._s().attributes, svc = el.dataset.svc, need = svc === 'alarm_disarm' || a.code_arm_required !== false;
+    if (a.code_format && need && !c.code) { fire(this, 'hass-more-info', { entityId: c.entity }); return; }
+    this._h.callService('alarm_control_panel', svc, { entity_id: c.entity, ...(c.code && need ? { code: c.code } : {}) });
   }
 }
 
@@ -1071,7 +1068,7 @@ const CARDS = [
   ['thermostat', PDThermostat, 'Thermostat', 'Target temperature, modes and presets (replaces Thermostat)'],
   ['humidifier', PDHumidifier, 'Humidifier', 'Target humidity and modes (replaces Humidifier)'],
   ['media', PDMedia, 'Media control', 'Now playing with artwork, progress and volume (replaces Media Control)'],
-  ['alarm', PDAlarm, 'Alarm panel', 'Arm, disarm and keypad (replaces Alarm Panel)'],
+  ['alarm', PDAlarm, 'Alarm panel', 'Arm and disarm; opens the Home Assistant code dialog when a code is needed (replaces Alarm Panel)'],
   ['weather', PDWeather, 'Weather forecast', 'Current conditions and forecast strip (replaces Weather Forecast)'],
   ['clock', PDClock, 'Clock', 'Big clock with date and greeting (replaces Clock)'],
   ['history', PDHistory, 'History graph', 'Multi-entity line chart (replaces History Graph and Statistics Graph)'],
