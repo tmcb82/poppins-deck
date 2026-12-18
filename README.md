@@ -12,6 +12,10 @@ the same appearance options. Colors come from your theme and from the entity its
    URL `/local/poppins-deck/poppins-deck.js?v=1`, type **JavaScript module**
    (bump `?v=` whenever you replace the file)
 3. Hard-refresh the tablet (or clear the app cache in the HA companion app)
+4. Check it loaded: open the browser console and look for `POPPINS DECK v1.1.0`, or run
+   `customElements.get('pd-alarm-card').version`. If you see an older version (or none),
+   the old file is still cached: bump the number in `?v=` (for example `?v=2`) in the
+   resource URL and refresh again.
 
 HACS users: add the folder as a custom repository of type *Dashboard*.
 Requires a current HA release (2024.8+ recommended) and a browser from 2023 or newer.
@@ -135,7 +139,6 @@ entities: [lock.front_door, binary_sensor.front_door]
 
 - Sizes: cards are tuned for roughly 800 to 1280 px wide screens. If something feels
   small or large on your tablet, set `size: large` or `size: compact` per card.
-- `pd-alarm-card` `code:` is optional. If you set it, the card calls the service directly and skips Home Assistant's popup, and the code is stored in plain text in your dashboard. Leave it empty to use the popup.
 - `pd-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
   Point `tile_url` at your own tile server to stay local.
 - Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.
