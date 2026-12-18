@@ -708,12 +708,12 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;-webkit-tap-highlight-
 .a{display:flex;gap:10px;margin-top:16px}.a button{flex:1;height:48px;border-radius:16px;font-size:15px;font-weight:600}
 .c{background:transparent;color:var(--primary-color,#03a9f4)}
 .ok{background:var(--primary-color,#03a9f4);color:var(--text-primary-color,#fff)}.ok[disabled]{opacity:.5}
-</style><div class="ov"><div class="b" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><div class="t">${esc(o.title)}</div>${o.sub ? `<div class="s">${esc(o.sub)}</div>` : ''}<input type="password" autocomplete="off" aria-label="Code" ${num ? 'readonly inputmode="none"' : ''}><div class="err" role="alert"></div>${num ? `<div class="kp">${keys.map(k => `<button class="k" data-k="${k}" aria-label="${k === 'C' ? 'Clear' : k === '⌫' ? 'Backspace' : k}">${k}</button>`).join('')}</div>` : ''}<div class="a"><button class="c" data-x="cancel">Cancel</button><button class="ok" data-x="ok">${esc(o.label)}</button></div></div></div>`;
+</style><div class="ov"><div class="b" role="dialog" aria-modal="true" aria-label="${esc(o.title)}"><div class="t">${esc(o.title)}</div>${o.sub ? `<div class="s">${esc(o.sub)}</div>` : ''}<input type="password" autocomplete="off" aria-label="Code" ${num ? 'readonly inputmode="none" tabindex="-1"' : ''}><div class="err" role="alert"></div>${num ? `<div class="kp">${keys.map(k => `<button class="k" data-k="${k}" aria-label="${k === 'C' ? 'Clear' : k === '⌫' ? 'Backspace' : k}">${k}</button>`).join('')}</div>` : ''}<div class="a"><button class="c" data-x="cancel">Cancel</button><button class="ok" data-x="ok">${esc(o.label)}</button></div></div></div>`;
     const input = root.querySelector('input'), err = root.querySelector('.err'), ok = root.querySelector('.ok'); let busy = false;
     const close = v => { document.removeEventListener('keydown', onKey, true); host.remove(); resolve(v); };
     const submit = async () => {
       if (busy || !input.value) return; busy = true; ok.disabled = true; err.textContent = '';
-      try { await o.submit(input.value); close(input.value); } catch (e) { err.textContent = (e && e.message) || 'Wrong code'; input.value = ''; busy = false; ok.disabled = false; if (!num) input.focus(); }
+      try { await o.submit(input.value); close(input.value); } catch (e) { err.textContent = (e && e.message) || 'Wrong code'; input.value = ''; busy = false; ok.disabled = false; }
     };
     const add = d => { if (input.value.length < 12) input.value += d; err.textContent = ''; };
     root.addEventListener('click', e => {
@@ -725,15 +725,15 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;-webkit-tap-highlight-
       if (e.key === 'Escape') { e.preventDefault(); close(null); } else if (e.key === 'Enter') { e.preventDefault(); submit(); }
       else if (num) { if (/^\d$/.test(e.key)) { add(e.key); e.preventDefault(); } else if (e.key === 'Backspace') { input.value = input.value.slice(0, -1); e.preventDefault(); } }
     };
-    document.addEventListener('keydown', onKey, true); document.body.appendChild(host); if (!num) setTimeout(() => input.focus(), 50);
+    document.addEventListener('keydown', onKey, true); document.body.appendChild(host);
   });
 }
 class PDAlarm extends PDCard {
   static need = 'entity'; static doms = ['alarm_control_panel']; static size = 3; static noVariant = true; static noActions = true; static cols = 12; static rows = 3; static minCols = 4; static minRows = 2; static fit = true;
-  static defaults = { modes: ['home', 'away', 'night'], code_dialog: 'auto' };
+  static defaults = { modes: ['home', 'away', 'night'], code_dialog: 'card' };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
     { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } },
-    { name: 'code_dialog', selector: OPT({ value: 'auto', label: "Home Assistant's popup (card's own if unavailable)" }, { value: 'card', label: "Card's own popup" }) }];
+    { name: 'code_dialog', selector: OPT({ value: 'card', label: "Card's own popup (ten-key pad, no tablet keyboard)" }, { value: 'ha', label: "Home Assistant's popup (opens the tablet keyboard)" }) }];
   static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}';
   _s() { return this._h.states[this._cfg.entity]; }
   _accent() { const s = this._s(), m = s && ALARM[s.state]; return m ? `var(--${m[1]}-color)` : null; }
@@ -746,8 +746,9 @@ class PDAlarm extends PDCard {
     else acts = (c.modes || []).filter(k => ARM[k] && (f & ARM[k][0])).map(k => `<button class="btn" data-do="arm" data-svc="${ARM[k][1]}">${mi(ARM[k][2])}<span>${ARM[k][3]}</span></button>`).join('');
     return `<div class="pad al"><div class="st" data-a data-e="${esc(c.entity)}"><div class="ico xl on">${mi(m[0])}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="title">${esc(fmt(h, s))}</div></div></div><div class="acts">${acts}</div></div>`;
   }
-  /* When the panel needs a code: open Home Assistant's own "enter code" popup (the one the tile card's alarm buttons use, native number pad for numeric codes).
-     If this Home Assistant has no such popup for custom cards, or code_dialog is "card", open the card's own popup. With no code needed, call the service directly. */
+  /* When the panel needs a code, open the card's own popup: a ten-key pad for numeric codes, and the tablet keyboard never opens by itself.
+     With code_dialog "ha" use Home Assistant's own "enter code" popup instead (it focuses its text field, so the tablet keyboard opens), falling back to the card's popup if unavailable.
+     With no code needed, call the service directly. */
   async _do(n, el) {
     if (n !== 'arm') return;
     const c = this._cfg, h = this._h, s = this._s(), a = s.attributes, svc = el.dataset.svc, need = svc === 'alarm_disarm' || a.code_arm_required !== false;
@@ -755,7 +756,7 @@ class PDAlarm extends PDCard {
     if (!(a.code_format && need)) return send();
     const key = svc.replace('alarm_', ''), label = (h.localize && h.localize('ui.card.alarm_control_panel.' + key)) || (key === 'disarm' ? 'Disarm' : cap(key));
     const failed = e => fire(this, 'hass-notification', { message: (e && e.message) || 'The alarm did not accept that code' });
-    if (c.code_dialog !== 'card') {
+    if (c.code_dialog === 'ha') {
       let helpers = null; try { helpers = window.loadCardHelpers ? await window.loadCardHelpers() : null; } catch (e) { /* use the card's popup */ }
       if (helpers && helpers.showEnterCodeDialog) {
         try {
