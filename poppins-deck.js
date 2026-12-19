@@ -46,6 +46,14 @@ const lightColor = s => {
   const a = s.attributes; if (a.rgb_color) return `rgb(${a.rgb_color.slice(0, 3).join(',')})`;
   return 'var(--state-light-active-color,#ffb300)';
 };
+/* Home Assistant's own state color for an entity (the theme's --state-* colors), with the light's real color for lit lights. */
+const stateColor = s => {
+  if (!s) return null; const st = s.state; if (st === 'unavailable') return 'var(--state-unavailable-color)';
+  if (dom(s.entity_id) === 'light' && st === 'on' && s.attributes.rgb_color) return `rgb(${s.attributes.rgb_color.slice(0, 3).join(',')})`;
+  const d = dom(s.entity_id), dc = s.attributes.device_class, act = (st === 'off' || st === 'unknown' || OFFISH.has(st)) ? 'inactive' : 'active';
+  const word = /^[a-z_]+$/i.test(st), chain = [dc && word ? `--state-${d}-${dc}-${st}-color` : '', word ? `--state-${d}-${st}-color` : '', dc ? `--state-${d}-${dc}-${act}-color` : '', `--state-${d}-${act}-color`, `--state-${act}-color`].filter(Boolean);
+  return chain.reduceRight((acc, v) => `var(${v}${acc ? ',' + acc : ''})`, '');
+};
 function fmt(h, s, attr) {
   if (!s) return '—';
   try {
@@ -102,7 +110,7 @@ let UID = 0;
 
 /* ---- editor schema pieces ---- */
 const L = {
-  entity: 'Entity', entities: 'Entities', name: 'Name', icon: 'Icon', title: 'Title', subtitle: 'Subtitle', size: 'Size', variant: 'Style', radius: 'Corner radius (px)',
+  color: 'State color', entity: 'Entity', entities: 'Entities', name: 'Name', icon: 'Icon', title: 'Title', subtitle: 'Subtitle', size: 'Size', variant: 'Style', radius: 'Corner radius (px)',
   tap_action: 'Tap action', hold_action: 'Hold action', double_tap_action: 'Double tap action', show_name: 'Show name', show_state: 'Show state', show_icon: 'Show icon',
   show_slider: 'Show slider', secondary_attribute: 'Secondary attribute', show_last_changed: 'Show last changed', unit: 'Unit override', hours: 'Hours of history',
   show_range: 'Show min / max', graph: 'Graph style', min: 'Minimum', max: 'Maximum', show_segments: 'Show colored segments', columns: 'Columns', gap: 'Gap (px)', mode: 'Layout',
@@ -118,14 +126,18 @@ const L = {
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
 const H = {
+  color: 'Card Default keeps the card\'s own colors. State color follows the entity\'s state using Home Assistant\'s theme colors. The rest are Home Assistant\'s color names.',
   state_filter: 'Comma-separated states, e.g. on, home',
   tap_action: 'Leave on default for the smartest behavior', content: 'Markdown. Templates like {{ states("sensor.x") }} work.', secondary_attribute: 'Shown instead of the state text',
   entities: 'For per-row names or icons, switch to the code editor'
 };
 const OPT = (...a) => ({ select: { mode: 'dropdown', options: a.map(x => (typeof x === 'string' ? { value: x, label: x[0].toUpperCase() + x.slice(1).replace(/_/g, ' ') } : x)) } });
 const BOOL = { boolean: {} }, TEXT = { text: {} }, NUMB = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } });
+const niceName = x => x.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
+const COLOR_OPTS = [{ value: 'default', label: 'Card Default' }, { value: 'state', label: 'State color' }, ...['primary', 'accent', 'disabled', 'red', 'pink', 'purple', 'deep-purple', 'indigo', 'blue', 'light-blue', 'cyan', 'teal', 'green', 'light-green', 'lime', 'yellow', 'amber', 'orange', 'deep-orange', 'brown', 'grey', 'blue-grey', 'black', 'white'].map(v => ({ value: v, label: niceName(v) }))];
 const appearance = variant => ({
   name: 'appearance', type: 'expandable', flatten: true, title: 'Appearance', icon: 'mdi:palette', schema: [
+    { name: 'color', selector: OPT(...COLOR_OPTS) },
     ...(variant ? [{ name: 'variant', selector: OPT('soft', 'solid', 'outline') }] : []),
     { name: 'size', selector: OPT('compact', 'regular', 'large') }, { name: 'radius', selector: NUMB(0, 40) }]
 });
@@ -231,9 +243,13 @@ class PDCard extends HTMLElement {
     if (this._busy) { this._pend = true; return; }
     this._sigv = sig; this._render();
   }
+  /* "State color": Home Assistant's color for the card's main entity (cards without one keep their own color). Cards that list several entities color each item itself, see _is(). */
+  _stateAccent() { const c = this._cfg, s = c.entity && this._h && this._h.states[c.entity]; return s ? stateColor(s) : null; }
+  _is(id) { return this._cfg.color === 'state' && this._h.states[id] ? ` style="--pd-accent:${stateColor(this._h.states[id])}"` : ''; }
   _vars() {
     const c = this._cfg, st = this.style;
-    st.setProperty('--pd-accent', (this._accent && this._accent()) || 'var(--primary-color)');
+    const pick = c.color && c.color !== 'default' ? (c.color === 'state' ? this._stateAccent() : css(c.color)) : null;
+    st.setProperty('--pd-accent', pick || (this._accent && this._accent()) || 'var(--primary-color)');
     st.setProperty('--pd-s', { compact: 0.88, regular: 1, large: 1.14 }[c.size] || 1);
     if (c.radius != null && c.radius !== '') st.setProperty('--pd-radius', c.radius + 'px'); else st.removeProperty('--pd-radius');
   }
@@ -323,7 +339,7 @@ class PDCard extends HTMLElement {
   getCardSize() { return this.constructor.size || 2; }
   getGridOptions() { const C = this.constructor; return { columns: C.cols ?? 12, min_columns: C.minCols ?? 3, min_rows: C.minRows ?? 1, rows: (this._gridRows && this._h && this._cfg ? this._gridRows() : C.rows) ?? 'auto' }; }
   static getConfigForm() {
-    const C = this, D = { size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
+    const C = this, D = { color: 'default', size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
     const withDefaults = list => list.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) } : D[it.name] !== undefined && it.default === undefined ? { ...it, default: D[it.name] } : it));
     return { schema: withDefaults([...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])]), computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
   }
@@ -450,7 +466,7 @@ class PDGlance extends PDCard {
     const c = this._cfg, h = this._h; this._items = [];
     const cells = (c.entities || []).map(norm).map(r => {
       const s = h.states[r.entity]; if (!s) return ''; const k = this._items.push(r) - 1, on = isActive(s);
-      return `<div class="gi ${on ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}">${c.show_icon ? `<div class="ico">${ic(r.entity, r.icon)}</div>` : ''}${c.show_state ? `<div class="t1 ell">${esc(fmt(h, s))}</div>` : ''}${c.show_name ? `<div class="t2 ell">${esc(r.name || nm(s, r.entity))}</div>` : ''}</div>`;
+      return `<div class="gi ${on ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}"${this._is(r.entity)}>${c.show_icon ? `<div class="ico">${ic(r.entity, r.icon)}</div>` : ''}${c.show_state ? `<div class="t1 ell">${esc(fmt(h, s))}</div>` : ''}${c.show_name ? `<div class="t2 ell">${esc(r.name || nm(s, r.entity))}</div>` : ''}</div>`;
     }).join('');
     return `<div class="pad">${c.title ? `<div class="title">${esc(c.title)}</div>` : ''}<div class="gl" style="--cols:${c.columns}">${cells}</div></div>`;
   }
@@ -486,7 +502,7 @@ class PDEntities extends PDCard {
       const s = h.states[r.entity]; if (!s) { html += `<div class="t2" style="padding:8px 4px">Entity not found: ${esc(r.entity)}</div>`; continue; }
       const k = this._items.push(r) - 1, on = isActive(s);
       const sec = r.secondary_info === 'last-changed' ? ago(h, s.last_changed) : r.secondary_info && r.secondary_info !== 'none' ? fmt(h, s, r.secondary_info) : '';
-      html += `<div class="r2 ${on ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}"><div class="ico sm">${ic(r.entity, r.icon)}</div><div class="grow"><div class="t1 ell">${esc(r.name || nm(s, r.entity))}</div>${sec ? `<div class="t2 ell">${esc(sec)}</div>` : ''}</div>${this._ctl(s, r)}</div>`;
+      html += `<div class="r2 ${on ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}"${this._is(r.entity)}><div class="ico sm">${ic(r.entity, r.icon)}</div><div class="grow"><div class="t1 ell">${esc(r.name || nm(s, r.entity))}</div>${sec ? `<div class="t2 ell">${esc(sec)}</div>` : ''}</div>${this._ctl(s, r)}</div>`;
     }
     return html;
   }
@@ -523,7 +539,7 @@ class PDHeading extends PDCard {
   _ents() { return (this._cfg.badges || []).map(x => norm(x).entity); }
   _body() {
     const c = this._cfg, h = this._h; this._items = [];
-    const bd = (c.badges || []).map(norm).map(r => { const s = h.states[r.entity]; if (!s) return ''; const k = this._items.push(r) - 1; return `<div class="chip ${isActive(s) ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}">${ic(r.entity, r.icon)}<span>${esc(fmt(h, s))}</span></div>`; }).join('');
+    const bd = (c.badges || []).map(norm).map(r => { const s = h.states[r.entity]; if (!s) return ''; const k = this._items.push(r) - 1; return `<div class="chip ${isActive(s) ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}"${this._is(r.entity)}>${ic(r.entity, r.icon)}<span>${esc(fmt(h, s))}</span></div>`; }).join('');
     return `<div class="hh ${c.align === 'center' ? 'center' : ''}">${c.icon ? `<div class="ico on">${mi(c.icon)}</div>` : ''}<div class="grow"><div class="h1 ell">${esc(c.title || '')}</div>${c.subtitle ? `<div class="t2">${esc(c.subtitle)}</div>` : ''}</div>${bd ? `<div class="chips">${bd}</div>` : ''}</div>`;
   }
 }
@@ -605,7 +621,7 @@ class PDThermostat extends PDCard {
     const val = k => (this._pv && this._pv[k] != null ? this._pv[k] : a[k]), f = v => (v == null ? '—' : (+v).toFixed(step < 1 ? 1 : 0));
     const act = esc(a.hvac_action ? cap(a.hvac_action) : fmt(h, s)), cur = a.current_temperature != null ? `<span class="ii">${mi('mdi:thermometer')}Now ${esc(f(a.current_temperature))}${esc(u)}</span>` : '', hum = a.current_humidity != null ? `<span class="ii">${mi('mdi:water-percent')}${Math.round(a.current_humidity)}%</span>` : '';
     const sub = [act, cur, hum].filter(Boolean).join(' · ');
-    const modes = c.show_modes ? `<div class="modes">${(a.hvac_modes || []).map(m => `<button class="btn ${s.state === m ? 'sel' : ''}" data-do="mode" data-m="${m}" style="${s.state === m && HVAC_COLOR[m] ? `background:${HVAC_COLOR[m]};color:#fff` : ''}">${mi(HVAC_ICON[m] || 'mdi:thermostat')}<span>${esc(h.localize ? h.localize('component.climate.entity_component._.state.' + m) || cap(m) : cap(m))}</span></button>`).join('')}</div>` : '';
+    const modes = c.show_modes ? `<div class="modes">${(a.hvac_modes || []).map(m => `<button class="btn ${s.state === m ? 'sel' : ''}" data-do="mode" data-m="${m}" style="${s.state === m && HVAC_COLOR[m] && (!c.color || c.color === 'default') ? `background:${HVAC_COLOR[m]};color:#fff` : ''}">${mi(HVAC_ICON[m] || 'mdi:thermostat')}<span>${esc(h.localize ? h.localize('component.climate.entity_component._.state.' + m) || cap(m) : cap(m))}</span></button>`).join('')}</div>` : '';
     const presets = c.show_presets && a.preset_modes ? `<div class="chips pre">${a.preset_modes.map(p => `<button class="btn sm ${a.preset_mode === p ? 'sel' : ''}" data-do="preset" data-m="${esc(p)}">${esc(cap(p))}</button>`).join('')}</div>` : '';
     const ctrl = s.state === 'off' ? `<div class="tv offl">Off</div>` : dual ? `<div class="big2 dual">${stepBtns('target_temp_low', f(val('target_temp_low')), u, 'Heat to')}${stepBtns('target_temp_high', f(val('target_temp_high')), u, 'Cool to')}</div>` : a.temperature != null ? `<div class="big2">${stepBtns('temperature', f(val('temperature')), u)}</div>` : '';
     return `<div class="pad th${c.show_modes || presets ? '' : ' lean'}"><div class="hd" data-a data-e="${esc(c.entity)}"><div class="ico">${c.icon ? mi(c.icon) : mi(s.state === 'off' ? 'mdi:thermostat-off' : 'mdi:thermostat')}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div><div class="t2 ell">${sub}</div></div></div><div class="mid">${ctrl}</div>${modes}${presets}</div>`;
@@ -1022,8 +1038,8 @@ class PDPicture extends PDCard {
   _url() { const c = this._cfg, h = this._h, s = c.entity && h.states[c.entity]; let u = c.image || (s && s.attributes.entity_picture); if (!u) return ''; if (s && !c.image && dom(s.entity_id) === 'camera') u += (u.includes('?') ? '&' : '?') + '_=' + Math.floor(Date.now() / 10000); return u.startsWith('/') && h.hassUrl ? h.hassUrl(u) : u; }
   _body() {
     const c = this._cfg, h = this._h, s = c.entity && h.states[c.entity], u = this._url(); this._items = [];
-    const el = (c.elements || []).map(r => { const st = h.states[r.entity]; if (!st) return ''; const k = this._items.push(r) - 1; return `<div class="el ${isActive(st) ? 'on' : ''}" style="left:${r.x ?? 50}%;top:${r.y ?? 50}%" data-a data-k="${k}" data-e="${esc(r.entity)}"><div class="ico sm">${ic(r.entity, r.icon)}</div></div>`; }).join('');
-    const ch = (c.entities || []).map(norm).map(r => { const st = h.states[r.entity]; if (!st) return ''; const k = this._items.push(r) - 1; return `<div class="chip ${isActive(st) ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}">${ic(r.entity, r.icon)}<span>${esc(fmt(h, st))}</span></div>`; }).join('');
+    const el = (c.elements || []).map(r => { const st = h.states[r.entity]; if (!st) return ''; const k = this._items.push(r) - 1; return `<div class="el ${isActive(st) ? 'on' : ''}" style="left:${r.x ?? 50}%;top:${r.y ?? 50}%" data-a data-k="${k}" data-e="${esc(r.entity)}"${this._is(r.entity)}><div class="ico sm">${ic(r.entity, r.icon)}</div></div>`; }).join('');
+    const ch = (c.entities || []).map(norm).map(r => { const st = h.states[r.entity]; if (!st) return ''; const k = this._items.push(r) - 1; return `<div class="chip ${isActive(st) ? 'on' : ''}" data-a data-k="${k}" data-e="${esc(r.entity)}"${this._is(r.entity)}>${ic(r.entity, r.icon)}<span>${esc(fmt(h, st))}</span></div>`; }).join('');
     const cap1 = c.title || (s && nm(s, c.entity)) || '';
     const foot = cap1 || ch ? `<div class="sh">${cap1 ? `<div class="ph" data-a data-e="${esc(c.entity || '')}">${esc(cap1)}${s && c.show_state ? ` <span style="font-weight:400;opacity:.8">· ${esc(fmt(h, s))}</span>` : ''}</div>` : ''}${ch ? `<div class="chips">${ch}</div>` : ''}</div>` : '';
     return `<div class="im" style="height:calc(100cqw*${(() => { const q = String(c.aspect_ratio).replace(':', '/').split('/').map(Number); return q[0] > 0 && q[1] > 0 ? q[1] / q[0] : 0.5625; })()});${u ? `background-image:url('${esc(u)}')` : ''}">${u ? '' : mi('mdi:image-outline')}${el}${foot}</div>`;
@@ -1103,7 +1119,7 @@ class PDMap extends PDCard {
     let z = c.zoom; if (!z) { z = 15; if (P.length > 1) for (z = 17; z > 2; z--) { const xs = P.map(p => wx(p.lo, z)), ys = P.map(p => wy(p.la, z)); if (Math.max(...xs) - Math.min(...xs) <= W - 110 && Math.max(...ys) - Math.min(...ys) <= Hh - 110) break; } }
     const xs = P.map(p => wx(p.lo, z)), ys = P.map(p => wy(p.la, z)), L0 = (Math.max(...xs) + Math.min(...xs)) / 2 - W / 2, T0 = (Math.max(...ys) + Math.min(...ys)) / 2 - Hh / 2, n = 2 ** z; let tiles = '';
     for (let tx = Math.floor(L0 / 256); tx <= Math.floor((L0 + W) / 256); tx++) for (let ty = Math.floor(T0 / 256); ty <= Math.floor((T0 + Hh) / 256); ty++) { if (ty < 0 || ty >= n) continue; tiles += `<img alt="" src="${esc(c.tile_url.replace('{z}', z).replace('{x}', ((tx % n) + n) % n).replace('{y}', ty).replace('{s}', 'a'))}" style="left:${tx * 256 - L0}px;top:${ty * 256 - T0}px">`; }
-    const pins = P.map((p, i) => { const k = this._items.push(p.r) - 1, pic = p.s.attributes.entity_picture; return `<div class="pin" style="left:${xs[i] - L0}px;top:${ys[i] - T0}px" data-a data-k="${k}" data-e="${esc(p.r.entity)}"><div class="ico" style="${pic ? `background-image:url('${esc(h.hassUrl && pic.startsWith('/') ? h.hassUrl(pic) : pic)}')` : ''}">${pic ? '' : ic(p.r.entity, p.r.icon)}</div><span>${esc(p.r.name || nm(p.s, p.r.entity))}</span></div>`; }).join('');
+    const pins = P.map((p, i) => { const k = this._items.push(p.r) - 1, pic = p.s.attributes.entity_picture; return `<div class="pin" style="left:${xs[i] - L0}px;top:${ys[i] - T0}px" data-a data-k="${k}" data-e="${esc(p.r.entity)}"${this._is(p.r.entity)}><div class="ico" style="${pic ? `background-image:url('${esc(h.hassUrl && pic.startsWith('/') ? h.hassUrl(pic) : pic)}')` : ''}">${pic ? '' : ic(p.r.entity, p.r.icon)}</div><span>${esc(p.r.name || nm(p.s, p.r.entity))}</span></div>`; }).join('');
     const dk = c.dark_map === 'always' || (c.dark_map === 'auto' && h.themes && h.themes.darkMode);
     return `<div class="mp ${dk ? 'dk' : ''}" data-fill style="height:${c.height}px">${c.title ? `<div class="ttl">${esc(c.title)}</div>` : ''}${tiles}${pins}<div class="att">© OpenStreetMap</div></div>`;
   }
