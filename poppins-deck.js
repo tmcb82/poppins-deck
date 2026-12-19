@@ -126,18 +126,16 @@ const L = {
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
 const H = {
-  color: 'Card Default keeps the card\'s own colors. State color follows the entity\'s state using Home Assistant\'s theme colors. The rest are Home Assistant\'s color names.',
+  color: 'Leave empty to keep the card\'s own colors. State color follows the entity\'s state using Home Assistant\'s theme colors.',
   state_filter: 'Comma-separated states, e.g. on, home',
   tap_action: 'Leave on default for the smartest behavior', content: 'Markdown. Templates like {{ states("sensor.x") }} work.', secondary_attribute: 'Shown instead of the state text',
   entities: 'For per-row names or icons, switch to the code editor'
 };
 const OPT = (...a) => ({ select: { mode: 'dropdown', options: a.map(x => (typeof x === 'string' ? { value: x, label: x[0].toUpperCase() + x.slice(1).replace(/_/g, ' ') } : x)) } });
 const BOOL = { boolean: {} }, TEXT = { text: {} }, NUMB = (min, max, step = 1) => ({ number: { min, max, step, mode: 'box' } });
-const niceName = x => x.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase());
-const COLOR_OPTS = [{ value: 'default', label: 'Card Default' }, { value: 'state', label: 'State color' }, ...['primary', 'accent', 'disabled', 'red', 'pink', 'purple', 'deep-purple', 'indigo', 'blue', 'light-blue', 'cyan', 'teal', 'green', 'light-green', 'lime', 'yellow', 'amber', 'orange', 'deep-orange', 'brown', 'grey', 'blue-grey', 'black', 'white'].map(v => ({ value: v, label: niceName(v) }))];
 const appearance = variant => ({
   name: 'appearance', type: 'expandable', flatten: true, title: 'Appearance', icon: 'mdi:palette', schema: [
-    { name: 'color', selector: OPT(...COLOR_OPTS) },
+    { name: 'color', selector: { ui_color: { include_state: true } } },
     ...(variant ? [{ name: 'variant', selector: OPT('soft', 'solid', 'outline') }] : []),
     { name: 'size', selector: OPT('compact', 'regular', 'large') }, { name: 'radius', selector: NUMB(0, 40) }]
 });
@@ -339,7 +337,7 @@ class PDCard extends HTMLElement {
   getCardSize() { return this.constructor.size || 2; }
   getGridOptions() { const C = this.constructor; return { columns: C.cols ?? 12, min_columns: C.minCols ?? 3, min_rows: C.minRows ?? 1, rows: (this._gridRows && this._h && this._cfg ? this._gridRows() : C.rows) ?? 'auto' }; }
   static getConfigForm() {
-    const C = this, D = { color: 'default', size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
+    const C = this, D = { size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
     const withDefaults = list => list.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) } : D[it.name] !== undefined && it.default === undefined ? { ...it, default: D[it.name] } : it));
     return { schema: withDefaults([...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])]), computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
   }

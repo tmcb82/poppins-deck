@@ -19,7 +19,7 @@ Requires a current HA release (2024.8+ recommended) and a browser from 2023 or n
 
 | Option | What it does |
 | --- | --- |
-| `color` | `default` (shown as **Card Default**, the card's own colors), `state` (**State color**: Home Assistant's theme color for the entity's state, per item on cards that list several entities), or one of Home Assistant's color names: `primary`, `accent`, `disabled`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `grey`, `blue-grey`, `black`, `white` |
+| `color` | Home Assistant's own color dropdown (with the little color squares). Leave it empty to keep the card's own colors. `state` is **State color**: Home Assistant's theme color for the entity's state, per item on cards that list several entities. The rest are Home Assistant's color names: `primary`, `accent`, `disabled`, `red`, `pink`, `purple`, `deep-purple`, `indigo`, `blue`, `light-blue`, `cyan`, `teal`, `green`, `light-green`, `lime`, `yellow`, `amber`, `orange`, `deep-orange`, `brown`, `grey`, `blue-grey`, `black`, `white` |
 | `variant` | `soft` (default tint), `solid` (filled when active) or `outline` (cards with an on/off state) |
 | `size` | `compact`, `regular` (default) or `large`. In an auto-height layout it scales type and touch targets. In a fixed grid cell the scale-to-fit cards fill about 82% / 92% / 100% of the cell |
 | `radius` | Corner radius in px (default 24) |
