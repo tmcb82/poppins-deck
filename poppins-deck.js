@@ -734,7 +734,7 @@ class PDAlarm extends PDCard {
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
     { name: 'modes', selector: { select: { multiple: true, options: ['home', 'away', 'night', 'vacation', 'custom'] } } },
     { name: 'code_dialog', selector: OPT({ value: 'card', label: "Card's own popup (ten-key pad, no tablet keyboard)" }, { value: 'ha', label: "Home Assistant's popup (opens the tablet keyboard)" }) }];
-  static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}';
+  static css = '.al{display:flex;flex-direction:column;gap:calc(14px*var(--pd-s))}.st{display:flex;align-items:center;gap:calc(14px*var(--pd-s))}.st .t2{font-size:calc(15px*var(--pd-s))}.pulse .ico{animation:pl 1s infinite}@keyframes pl{50%{transform:scale(1.12)}}.acts{display:flex;gap:calc(8px*var(--pd-s));flex-wrap:wrap}.acts .btn{flex:1;flex-direction:column;gap:2px;min-height:calc(60px*var(--pd-s))}';
   _s() { return this._h.states[this._cfg.entity]; }
   _accent() { const s = this._s(), m = s && ALARM[s.state]; return m ? `var(--${m[1]}-color)` : null; }
   _cls() { const s = this._s(); return s && s.state === 'triggered' ? 'pulse' : ''; }
