@@ -126,7 +126,6 @@ const L = {
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
 const H = {
-  color: 'State color colors the icons using Home Assistant\'s theme colors for the entity\'s state. On the Thermostat, Weather, Clock, Alarm and Light cards it colors the whole card.',
   state_filter: 'Comma-separated states, e.g. on, home',
   tap_action: 'Leave on default for the smartest behavior', content: 'Markdown. Templates like {{ states("sensor.x") }} work.', secondary_attribute: 'Shown instead of the state text',
   entities: 'For per-row names or icons, switch to the code editor'
@@ -360,7 +359,7 @@ class PDTile extends PDCard {
   static defaults = { show_state: true, show_slider: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: {} } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
     { name: 'secondary_attribute', selector: { attribute: {} }, context: { filter_entity: 'entity' } }, { name: 'show_state', selector: BOOL }, { name: 'show_slider', selector: BOOL }];
-  static css = '.tile .rng{margin-top:calc(14px*var(--pd-s))}';
+  static css = '.tile .rng{margin-top:calc(14px*var(--pd-s))}ha-card.on{background-image:none}'; /* no background fade on the tile; the icon still lights up */
   _s() { return this._h.states[this._cfg.entity]; }
   _cls() { return isActive(this._s()) ? 'on' : ''; }
   _accent() { return lightColor(this._s()); }
@@ -376,7 +375,7 @@ class PDTile extends PDCard {
   _body() {
     const c = this._cfg, s = this._s(); if (!s) return missing(c.entity);
     const sl = c.show_slider && this._sl(s), sub = c.secondary_attribute ? fmt(this._h, s, c.secondary_attribute) : fmt(this._h, s);
-    return `<div class="pad tile"><div class="row" data-a data-e="${esc(c.entity)}"><div class="ico">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div>${c.show_state ? `<div class="t2 ell">${esc(sub)}</div>` : ''}</div></div>${sl ? `<input class="rng" type="range" min="0" max="100" value="${sl.v}" style="--v:${sl.v}%" aria-label="Level">` : ''}</div>`;
+    return `<div class="pad tile"><div class="row" data-a data-e="${esc(c.entity)}"><div class="ico${this._isState() ? '' : ' on'}">${ic(c.entity, c.icon)}</div><div class="grow"><div class="t1 ell">${esc(c.name || nm(s, c.entity))}</div>${c.show_state ? `<div class="t2 ell">${esc(sub)}</div>` : ''}</div></div>${sl ? `<input class="rng" type="range" min="0" max="100" value="${sl.v}" style="--v:${sl.v}%" aria-label="Level">` : ''}</div>`;
   }
   _onSlider(el, v) { const sl = this._sl(this._s()); if (!sl) return; const [d, sv, data] = sl.svc(v); this._h.callService(d, sv, { entity_id: this._cfg.entity, ...data }); }
 }
@@ -1161,7 +1160,6 @@ const EDITOR_CSS = `
 .it{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;font-size:16px;cursor:pointer}
 .it:hover{background:rgba(127,127,127,.15)}
 .it.on{background:rgba(127,127,127,.22)}
-.help{font-size:12px;color:var(--secondary-text-color);padding:4px 16px 0}
 .msg{padding:12px 16px;color:var(--secondary-text-color)}
 `;
 class PDEditor extends HTMLElement {
@@ -1184,7 +1182,7 @@ class PDEditor extends HTMLElement {
     this._f = f; this._A = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions');
     this._B = [...(ap ? [{ ...ap, schema: ap.schema.filter(x => x.name !== 'color') }] : []), ...(ac ? [ac] : [])];
     if (!(await this._formReady())) { r.innerHTML = `<style>${EDITOR_CSS}</style><div class="msg">The visual editor is not available here. Use the code editor instead.</div>`; return; }
-    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div><div class="help">${esc(H.color)}</div></div><ha-form id="b"></ha-form>`;
+    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div></div><ha-form id="b"></ha-form>`;
     this._cf = r.querySelector('.cf'); this._sel = r.querySelector('.sel'); this._menu = r.querySelector('.menu');
     const wire = (id, schema) => { const el = r.getElementById(id); el.hass = this._h; el.schema = schema; el.computeLabel = f.computeLabel; el.computeHelper = f.computeHelper; el.addEventListener('value-changed', ev => { ev.stopPropagation(); this._emit(ev.detail.value); }); return el; };
     this._fa = wire('a', this._A); this._fb = wire('b', this._B);
