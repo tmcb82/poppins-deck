@@ -126,7 +126,7 @@ const L = {
   colors: 'Swatch colors', hide_when_off: 'Hide controls when off', show_title: 'Show title', show_progress: 'Show progress'
 };
 const H = {
-  color: 'Leave empty to keep the card\'s own colors. State color follows the entity\'s state using Home Assistant\'s theme colors.',
+  color: 'State color colors the icons using Home Assistant\'s theme colors for the entity\'s state. On the Thermostat, Weather, Clock, Alarm and Light cards it colors the whole card.',
   state_filter: 'Comma-separated states, e.g. on, home',
   tap_action: 'Leave on default for the smartest behavior', content: 'Markdown. Templates like {{ states("sensor.x") }} work.', secondary_attribute: 'Shown instead of the state text',
   entities: 'For per-row names or icons, switch to the code editor'
@@ -163,7 +163,7 @@ ha-card.v-outline.on{background-image:none;border:2px solid var(--pd-accent)}
 .ico{flex:none;width:calc(44px*var(--pd-s));height:calc(44px*var(--pd-s));border-radius:50%;display:grid;place-items:center;background:var(--pd-soft);color:var(--pd-mut);--mdc-icon-size:calc(24px*var(--pd-s));transition:background .25s,color .25s}
 .ico.sm{width:calc(38px*var(--pd-s));height:calc(38px*var(--pd-s));--mdc-icon-size:calc(21px*var(--pd-s))}
 .ico.xl{width:calc(64px*var(--pd-s));height:calc(64px*var(--pd-s));--mdc-icon-size:calc(34px*var(--pd-s))}
-.on .ico,.ico.on{background:color-mix(in srgb,var(--pd-accent) 24%,transparent);color:var(--pd-accent)}
+.on .ico,.ico.on{background:color-mix(in srgb,var(--pd-icon,var(--pd-accent)) 24%,transparent);color:var(--pd-icon,var(--pd-accent))}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:calc(44px*var(--pd-s));min-height:calc(44px*var(--pd-s));padding:0 calc(14px*var(--pd-s));border:0;border-radius:calc(15px*var(--pd-s));background:var(--pd-soft);color:var(--pd-fg);font-size:calc(13px*var(--pd-s));font-weight:500;cursor:pointer;transition:transform .1s,background .2s;--mdc-icon-size:calc(22px*var(--pd-s))}
 .btn:active{transform:scale(.94)}
 .btn.sel{background:var(--pd-accent);color:var(--pd-on)}
@@ -181,6 +181,7 @@ ha-card.v-outline.on{background-image:none;border:2px solid var(--pd-accent)}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{display:inline-flex;align-items:center;gap:6px;padding:calc(6px*var(--pd-s)) calc(12px*var(--pd-s));border-radius:99px;background:var(--pd-soft);font-size:calc(12.5px*var(--pd-s));font-weight:500;--mdc-icon-size:calc(17px*var(--pd-s))}
 .chip.on{background:color-mix(in srgb,var(--pd-accent) 22%,transparent);color:var(--pd-accent)}
+.chip.on ha-state-icon,.chip.on ha-icon{color:var(--pd-icon,var(--pd-accent))}
 .chip.warn{background:color-mix(in srgb,var(--red-color,#f44336) 22%,transparent);color:var(--red-color,#f44336)}
 .scroll{overflow:auto;scrollbar-width:thin}
 .fit{height:100%;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
@@ -218,6 +219,9 @@ class PDCard extends HTMLElement {
   }
   static get defaults() { return {}; }
   static fit = false; static fitMin = 0.7; static fitMax = 1.25; static fl = false; static fr = false;
+  /* State color: on most cards it only colors the icons (--pd-icon); the background fade and the other accents keep the card's own color.
+     Thermostat, Weather, Clock, Alarm and Light set iconOnly = false and color the whole card. */
+  static iconOnly = true;
   setConfig(c) {
     if (!c || typeof c !== 'object') throw new Error('Invalid configuration');
     const n = { ...this.constructor.defaults, ...c };
@@ -241,13 +245,18 @@ class PDCard extends HTMLElement {
     if (this._busy) { this._pend = true; return; }
     this._sigv = sig; this._render();
   }
-  /* "State color": Home Assistant's color for the card's main entity (cards without one keep their own color). Cards that list several entities color each item itself, see _is(). */
-  _stateAccent() { const c = this._cfg, s = c.entity && this._h && this._h.states[c.entity]; return s ? stateColor(s) : null; }
-  _is(id) { return this._cfg.color === 'state' && this._h.states[id] ? ` style="--pd-accent:${stateColor(this._h.states[id])}"` : ''; }
+  /* "State color" is the default: Home Assistant's color for the card's main entity, or the card's own state-based color where it has one (thermostat mode, weather condition, alarm, light). Cards that list several entities color each item itself, see _is(). */
+  _isState() { const v = this._cfg.color; return !v || v === 'default' || v === 'state'; }
+  _stateAccent() { const own = this._accent && this._accent(); if (own) return own; const c = this._cfg, s = c.entity && this._h && this._h.states[c.entity]; return s ? stateColor(s) : null; }
+  _is(id) { return this._isState() && this._h.states[id] ? ` style="--pd-icon:${stateColor(this._h.states[id])}"` : ''; }
   _vars() {
     const c = this._cfg, st = this.style;
-    const pick = c.color && c.color !== 'default' ? (c.color === 'state' ? this._stateAccent() : css(c.color)) : null;
-    st.setProperty('--pd-accent', pick || (this._accent && this._accent()) || 'var(--primary-color)');
+    const own = (this._accent && this._accent()) || 'var(--primary-color)';
+    if (this._isState()) {
+      const sa = this._stateAccent();
+      if (this.constructor.iconOnly) { st.setProperty('--pd-accent', own); if (sa && sa !== own) st.setProperty('--pd-icon', sa); else st.removeProperty('--pd-icon'); }
+      else { st.setProperty('--pd-accent', sa || own); st.removeProperty('--pd-icon'); }
+    } else { st.setProperty('--pd-accent', css(c.color) || own); st.removeProperty('--pd-icon'); }
     st.setProperty('--pd-s', { compact: 0.88, regular: 1, large: 1.14 }[c.size] || 1);
     if (c.radius != null && c.radius !== '') st.setProperty('--pd-radius', c.radius + 'px'); else st.removeProperty('--pd-radius');
   }
@@ -337,7 +346,7 @@ class PDCard extends HTMLElement {
   getCardSize() { return this.constructor.size || 2; }
   getGridOptions() { const C = this.constructor; return { columns: C.cols ?? 12, min_columns: C.minCols ?? 3, min_rows: C.minRows ?? 1, rows: (this._gridRows && this._h && this._cfg ? this._gridRows() : C.rows) ?? 'auto' }; }
   static getConfigForm() {
-    const C = this, D = { size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
+    const C = this, D = { color: 'state', size: 'regular', variant: 'soft', radius: 24, ...(C.defaults || {}) };
     const withDefaults = list => list.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) } : D[it.name] !== undefined && it.default === undefined ? { ...it, default: D[it.name] } : it));
     return { schema: withDefaults([...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])]), computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
   }
@@ -577,6 +586,7 @@ const STEP_CSS = '.stp{display:flex;flex-direction:column;align-items:center;gap
 
 /* ================= Light ================= */
 class PDLight extends PDCard {
+  static iconOnly = false;
   static need = 'entity'; static doms = ['light']; static size = 3; static cols = 6; static minCols = 4; static minRows = 2; static fit = true;
   static defaults = { show_brightness: true, show_color_temp: true, show_colors: true, colors: ['#ff5252', '#ff9800', '#ffeb3b', '#4caf50', '#00bcd4', '#2196f3', '#9c27b0', '#e91e63'] };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'light' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} }, context: { icon_entity: 'entity' } },
@@ -604,6 +614,7 @@ const HVAC_ICON = { off: 'mdi:power', heat: 'mdi:fire', cool: 'mdi:snowflake', h
 /* the card color follows the selected mode, not whether the system is running */
 const HVAC_COLOR = { heat: 'var(--deep-orange-color,#ff5722)', cool: 'var(--blue-color,#2196f3)', heat_cool: 'var(--purple-color,#9c27b0)', auto: 'var(--green-color,#4caf50)', dry: 'var(--amber-color,#ffc107)', fan_only: 'var(--teal-color,#009688)' };
 class PDThermostat extends PDCard {
+  static iconOnly = false;
   static need = 'entity'; static doms = ['climate']; static size = 5; static noVariant = true; static cols = 12; static rows = 4; static minCols = 3; static minRows = 2; static fit = true; static fitMax = 1.3; static fitMin = 0.6;
   static defaults = { show_modes: true, show_presets: false };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'climate' } } }, { name: 'name', selector: TEXT }, { name: 'icon', selector: { icon: {} } }, { name: 'step', selector: NUMB(0.1, 5, 0.1) }, { name: 'show_modes', selector: BOOL }, { name: 'show_presets', selector: BOOL }];
@@ -743,6 +754,7 @@ button{font:inherit;cursor:pointer;border:0;color:inherit;-webkit-tap-highlight-
   });
 }
 class PDAlarm extends PDCard {
+  static iconOnly = false;
   static need = 'entity'; static doms = ['alarm_control_panel']; static size = 3; static noVariant = true; static noActions = true; static cols = 12; static rows = 3; static minCols = 4; static minRows = 2; static fit = true;
   static defaults = { modes: ['home', 'away', 'night'] };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'alarm_control_panel' } } }, { name: 'name', selector: TEXT },
@@ -777,6 +789,7 @@ const WX = { 'clear-night': ['mdi:weather-night', '#8c9eff'], cloudy: ['mdi:weat
    everything else uses the condition's own color. Shared by the Weather and Clock cards. */
 const wxColor = (state, text) => (/(partly|mostly)\s+sunny/i.test(text) ? '#ffca28' : state === 'partlycloudy' ? '#b0bec5' : (WX[state] || ['', ''])[1]);
 class PDWeather extends PDCard {
+  static iconOnly = false;
   static need = 'entity'; static doms = ['weather']; static size = 4; static noVariant = true; static cols = 12; static minCols = 6; static minRows = 2; static fit = true;
   _gridRows() { return this._cfg.forecast_count > 0 ? 4 : 2; }
   static defaults = { forecast_type: 'daily', forecast_count: 5, show_details: true };
@@ -804,6 +817,7 @@ class PDWeather extends PDCard {
 
 /* ================= Clock ================= */
 class PDClock extends PDCard {
+  static iconOnly = false;
   static cols = 12; static rows = 2; static size = 2; static noVariant = true; static noActions = true; static minCols = 4; static fit = true; static fitMax = 1.6;
   static defaults = { format: 'auto', show_seconds: false, show_date: true, show_greeting: false, align: 'left', show_weather: false };
   static fields = [{ name: 'format', selector: OPT('auto', '12', '24') }, { name: 'show_seconds', selector: BOOL }, { name: 'show_date', selector: BOOL }, { name: 'show_greeting', selector: BOOL }, { name: 'greeting', selector: TEXT }, { name: 'timezone', selector: TEXT }, { name: 'align', selector: OPT('left', 'center') },
@@ -1030,7 +1044,7 @@ class PDPicture extends PDCard {
   static defaults = { aspect_ratio: '16/9', show_state: true };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'image', selector: TEXT }, { name: 'entity', selector: { entity: {} } }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'aspect_ratio', selector: TEXT }, { name: 'show_state', selector: BOOL }];
   static getStubConfig(h, e) { return { entity: e.find(x => x.startsWith('camera.')) || '', entities: [] }; }
-  static css = '.im{position:relative;width:100%;flex:1 1 auto;min-height:0;background:var(--pd-soft) center/cover no-repeat;display:grid;place-items:center;color:var(--pd-mut);--mdc-icon-size:48px}.sh{position:absolute;inset:auto 0 0 0;padding:calc(36px*var(--pd-s)) calc(16px*var(--pd-s)) calc(14px*var(--pd-s));background:linear-gradient(transparent,#000a);color:#fff;display:flex;flex-direction:column;gap:8px}.sh .chip{background:#ffffff26;color:#fff;backdrop-filter:blur(8px)}.sh .chip.on{background:var(--pd-accent)}.sh .chip{--pd-mut:#fff}.el{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.el .ico{background:#000a;color:#fff;backdrop-filter:blur(6px)}.el.on .ico{background:var(--pd-accent);color:var(--pd-on)}.ph{font-size:calc(17px*var(--pd-s));font-weight:600}';
+  static css = '.im{position:relative;width:100%;flex:1 1 auto;min-height:0;background:var(--pd-soft) center/cover no-repeat;display:grid;place-items:center;color:var(--pd-mut);--mdc-icon-size:48px}.sh{position:absolute;inset:auto 0 0 0;padding:calc(36px*var(--pd-s)) calc(16px*var(--pd-s)) calc(14px*var(--pd-s));background:linear-gradient(transparent,#000a);color:#fff;display:flex;flex-direction:column;gap:8px}.sh .chip{background:#ffffff26;color:#fff;backdrop-filter:blur(8px)}.sh .chip.on{background:var(--pd-accent)}.sh .chip{--pd-mut:#fff}.el{position:absolute;transform:translate(-50%,-50%);cursor:pointer}.el .ico{background:#000a;color:#fff;backdrop-filter:blur(6px)}.el.on .ico{background:var(--pd-icon,var(--pd-accent));color:var(--pd-on)}.ph{font-size:calc(17px*var(--pd-s));font-weight:600}';
   _ents() { const c = this._cfg; return [c.entity, ...(c.entities || []).map(x => norm(x).entity), ...(c.elements || []).map(x => x.entity)].filter(Boolean); }
   _onStart() { this._iv = setInterval(() => { const s = this._cfg.entity && this._h.states[this._cfg.entity]; if (s && dom(s.entity_id) === 'camera') this._render(); }, 10000); }
   _onStop() { clearInterval(this._iv); }
@@ -1108,7 +1122,7 @@ class PDMap extends PDCard {
   static defaults = { height: 320, dark_map: 'auto', tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' };
   static fields = [{ name: 'title', selector: TEXT }, { name: 'entities', selector: { entity: { multiple: true } } }, { name: 'height', selector: NUMB(150, 900, 10) }, { name: 'zoom', selector: NUMB(1, 18) }, { name: 'dark_map', selector: OPT('auto', 'always', 'never') }];
   static getStubConfig(h, e) { return { entities: e.filter(x => x.startsWith('person.')).slice(0, 3) }; }
-  static css = '.mp{position:relative;overflow:hidden;background:#aab;flex:1 1 auto;min-height:0}.mp img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}.mp.dk img{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}.pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.pin .ico{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s));border:3px solid var(--pd-accent);background:var(--card-background-color,#222) center/cover;color:var(--pd-accent);box-shadow:0 3px 10px #0006}.pin span{font-size:calc(11px*var(--pd-s));font-weight:600;background:#000b;color:#fff;border-radius:8px;padding:1px 7px;white-space:nowrap}.att{position:absolute;right:6px;bottom:4px;font-size:10px;background:#fffc;color:#333;padding:0 5px;border-radius:5px}.ttl{position:absolute;left:12px;top:10px;z-index:2;background:#000b;color:#fff;padding:5px 14px;border-radius:99px;font-size:calc(13px*var(--pd-s));font-weight:600}';
+  static css = '.mp{position:relative;overflow:hidden;background:#aab;flex:1 1 auto;min-height:0}.mp img{position:absolute;width:256px;height:256px;user-select:none;-webkit-user-drag:none}.mp.dk img{filter:invert(1) hue-rotate(180deg) brightness(.92) contrast(.9) saturate(.8)}.pin{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer}.pin .ico{width:calc(42px*var(--pd-s));height:calc(42px*var(--pd-s));border:3px solid var(--pd-icon,var(--pd-accent));background:var(--card-background-color,#222) center/cover;color:var(--pd-icon,var(--pd-accent));box-shadow:0 3px 10px #0006}.pin span{font-size:calc(11px*var(--pd-s));font-weight:600;background:#000b;color:#fff;border-radius:8px;padding:1px 7px;white-space:nowrap}.att{position:absolute;right:6px;bottom:4px;font-size:10px;background:#fffc;color:#333;padding:0 5px;border-radius:5px}.ttl{position:absolute;left:12px;top:10px;z-index:2;background:#000b;color:#fff;padding:5px 14px;border-radius:99px;font-size:calc(13px*var(--pd-s));font-weight:600}';
   _ents() { return (this._cfg.entities || []).map(x => norm(x).entity); }
   _body() {
     const c = this._cfg, h = this._h, W = this._fw || this.clientWidth || 420, Hh = this._fh || c.height; this._items = [];
@@ -1135,16 +1149,13 @@ const colorVar = v => (v === 'primary' ? 'var(--primary-color)' : v === 'accent'
 const EDITOR_CSS = `
 :host{display:block}
 .cf{position:relative;margin:8px 0 12px;font-family:var(--paper-font-body1_-_font-family,Roboto,sans-serif);color:var(--primary-text-color)}
-.sel{position:relative;display:flex;align-items:center;min-height:56px;box-sizing:border-box;padding:20px 64px 4px 16px;background:var(--mdc-text-field-fill-color,rgba(127,127,127,.12));border-radius:4px 4px 0 0;border-bottom:1px solid var(--mdc-text-field-idle-line-color,var(--secondary-text-color));cursor:pointer;outline:none}
+.sel{position:relative;display:flex;align-items:center;min-height:56px;box-sizing:border-box;padding:20px 44px 4px 16px;background:var(--mdc-text-field-fill-color,rgba(127,127,127,.12));border-radius:4px 4px 0 0;border-bottom:1px solid var(--mdc-text-field-idle-line-color,var(--secondary-text-color));cursor:pointer;outline:none}
 .sel:focus-visible,.sel.open{border-bottom:2px solid var(--primary-color)}
 .lab{position:absolute;left:16px;top:7px;font-size:12px;color:var(--secondary-text-color);pointer-events:none}
 .val{display:flex;align-items:center;gap:12px;font-size:16px;min-width:0}
-.val .none{color:var(--secondary-text-color)}
 .sq{flex:none;width:20px;height:20px;border-radius:4px;box-sizing:border-box;border:1px solid rgba(127,127,127,.45);display:grid;place-items:center;--mdc-icon-size:18px}
 .sq.ic{border:0;background:none!important}
-.x,.chev{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;background:none;color:var(--secondary-text-color);cursor:pointer;border-radius:50%;padding:0;font-size:18px;line-height:1}
-.x{right:34px}.chev{right:6px;pointer-events:none}
-.x:hover{background:rgba(127,127,127,.2)}
+.chev{position:absolute;top:50%;transform:translateY(-50%);right:6px;width:32px;height:32px;display:grid;place-items:center;color:var(--secondary-text-color);pointer-events:none;font-size:18px;line-height:1}
 .menu{display:none;position:absolute;left:0;right:0;top:100%;z-index:20;max-height:288px;overflow:auto;background:var(--card-background-color,var(--ha-card-background,#fff));box-shadow:0 6px 18px rgba(0,0,0,.4);border-radius:4px;padding:8px 0}
 .menu.open{display:block}
 .it{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;font-size:16px;cursor:pointer}
@@ -1173,24 +1184,23 @@ class PDEditor extends HTMLElement {
     this._f = f; this._A = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions');
     this._B = [...(ap ? [{ ...ap, schema: ap.schema.filter(x => x.name !== 'color') }] : []), ...(ac ? [ac] : [])];
     if (!(await this._formReady())) { r.innerHTML = `<style>${EDITOR_CSS}</style><div class="msg">The visual editor is not available here. Use the code editor instead.</div>`; return; }
-    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><button class="x" type="button" aria-label="Clear" title="Clear">✕</button><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div><div class="help">${esc(H.color)}</div></div><ha-form id="b"></ha-form>`;
+    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div><div class="help">${esc(H.color)}</div></div><ha-form id="b"></ha-form>`;
     this._cf = r.querySelector('.cf'); this._sel = r.querySelector('.sel'); this._menu = r.querySelector('.menu');
     const wire = (id, schema) => { const el = r.getElementById(id); el.hass = this._h; el.schema = schema; el.computeLabel = f.computeLabel; el.computeHelper = f.computeHelper; el.addEventListener('value-changed', ev => { ev.stopPropagation(); this._emit(ev.detail.value); }); return el; };
     this._fa = wire('a', this._A); this._fb = wire('b', this._B);
-    this._sel.addEventListener('click', ev => { if (ev.target.closest('.x')) { this._pick(''); return; } this._setOpen(!this._open); });
+    this._sel.addEventListener('click', () => this._setOpen(!this._open));
     this._sel.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this._setOpen(!this._open); } else if (ev.key === 'Escape') this._setOpen(false); });
     this._menu.addEventListener('click', ev => { const it = ev.target.closest('.it'); if (it) this._pick(it.dataset.v); });
     this._ready = true; this._sync();
   }
   _sq(v) { return v === 'state' ? `<span class="sq ic"><ha-icon icon="mdi:palette"></ha-icon></span>` : `<span class="sq" style="background:${colorVar(v)}"></span>`; }
-  _cur() { const v = this._cfg && this._cfg.color; return v && v !== 'default' && COLOR_LIST.includes(v) ? v : ''; }
+  _cur() { const v = this._cfg && this._cfg.color; return v && v !== 'default' && COLOR_LIST.includes(v) ? v : 'state'; }
   _setOpen(o) { this._open = o; this._menu.classList.toggle('open', o); this._sel.classList.toggle('open', o); this._sel.setAttribute('aria-expanded', String(o)); }
-  _pick(v) { this._setOpen(false); const c = { ...this._cfg }; if (v) c.color = v; else delete c.color; this._emit(c); }
+  _pick(v) { this._setOpen(false); const c = { ...this._cfg }; if (v === 'state') delete c.color; else c.color = v; this._emit(c); }
   _emit(c) { const out = {}; Object.keys(c).forEach(k => { if (c[k] !== undefined) out[k] = c[k]; }); this._cfg = out; this._sync(); fire(this, 'config-changed', { config: out }); }
   _sync() {
     this._fa.data = this._cfg; this._fb.data = this._cfg;
-    const v = this._cur(); this.shadowRoot.querySelector('.val').innerHTML = v ? `${this._sq(v)}<span>${colorLabel(v)}</span>` : `<span class="none">Card's own colors</span>`;
-    this.shadowRoot.querySelector('.x').style.display = v ? '' : 'none';
+    const v = this._cur(); this.shadowRoot.querySelector('.val').innerHTML = `${this._sq(v)}<span>${colorLabel(v)}</span>`;
     this.shadowRoot.querySelectorAll('.it').forEach(i => i.classList.toggle('on', i.dataset.v === v));
   }
 }
