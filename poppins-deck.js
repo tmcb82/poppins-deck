@@ -341,6 +341,7 @@ class PDCard extends HTMLElement {
     const withDefaults = list => list.map(it => (it.schema ? { ...it, schema: withDefaults(it.schema) } : D[it.name] !== undefined && it.default === undefined ? { ...it, default: D[it.name] } : it));
     return { schema: withDefaults([...(C.fields || []), appearance(!C.noVariant), ...(C.noActions ? [] : [actionsForm])]), computeLabel: s => L[s.name] || s.name, computeHelper: s => H[s.name] };
   }
+  static getConfigElement() { return document.createElement('pd-card-editor'); }
   static getStubConfig(h, ents) { return this.need === 'entity' ? { entity: pick(ents || [], this.doms) } : {}; }
 }
 
@@ -807,7 +808,7 @@ class PDClock extends PDCard {
   static defaults = { format: 'auto', show_seconds: false, show_date: true, show_greeting: false, align: 'left', show_weather: false };
   static fields = [{ name: 'format', selector: OPT('auto', '12', '24') }, { name: 'show_seconds', selector: BOOL }, { name: 'show_date', selector: BOOL }, { name: 'show_greeting', selector: BOOL }, { name: 'greeting', selector: TEXT }, { name: 'timezone', selector: TEXT }, { name: 'align', selector: OPT('left', 'center') },
     { name: 'show_weather', selector: BOOL }, { name: 'weather_entity', selector: { entity: { domain: 'weather' } } }];
-  static css = '.ck{display:flex;flex-direction:column;gap:2px;justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}.pad.ck.wxrow{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(18px*var(--pd-s))}.cl{display:flex;flex-direction:column;gap:2px;min-width:0}.cw{display:flex;flex-direction:column;align-items:center;gap:calc(2px*var(--pd-s));margin-left:auto;margin-right:0;padding-left:calc(16px*var(--pd-s));max-width:55%;cursor:pointer;flex:none}.cw .wr{display:flex;align-items:center;justify-content:center;gap:calc(8px*var(--pd-s))}.cw .wi{display:grid;place-items:center;--mdc-icon-size:calc(60px*var(--pd-s))}.cw .wv{font-size:calc(40px*var(--pd-s));font-weight:600;line-height:1;letter-spacing:-.03em;white-space:nowrap}.cw .wu{font-size:calc(18px*var(--pd-s));font-weight:500;letter-spacing:0;color:var(--pd-mut);margin-left:2px;vertical-align:top;position:relative;top:.22em}.cw .wc{font-size:calc(15px*var(--pd-s));color:var(--pd-mut);line-height:1.3;white-space:normal;text-align:center;margin-top:calc(-8px*var(--pd-s))}';
+  static css = '.ck{display:flex;flex-direction:column;gap:2px;justify-content:center}.ck.center{align-items:center;text-align:center}.tm{font-size:calc(58px*var(--pd-s));font-weight:600;letter-spacing:-.035em;line-height:1}.tm small{font-size:calc(20px*var(--pd-s));font-weight:500;color:var(--pd-accent);margin-left:6px;letter-spacing:0}.gr{font-size:calc(14px*var(--pd-s));color:var(--pd-accent);font-weight:500}.dt{font-size:calc(15px*var(--pd-s));color:var(--pd-mut)}.pad.ck.wxrow{flex-direction:row;align-items:center;justify-content:flex-start;gap:calc(18px*var(--pd-s))}.cl{display:flex;flex-direction:column;gap:2px;min-width:0}.cw{display:flex;flex-direction:column;align-items:center;gap:calc(2px*var(--pd-s));margin-left:auto;margin-right:0;padding-left:calc(16px*var(--pd-s));max-width:55%;cursor:pointer;flex:none}.cw .wr{display:flex;align-items:center;justify-content:center;gap:calc(8px*var(--pd-s))}.cw .wi{display:grid;place-items:center;--mdc-icon-size:calc(54px*var(--pd-s));transform:translateY(calc(-5px*var(--pd-s)))}.cw .wv{font-size:calc(40px*var(--pd-s));font-weight:600;line-height:1;letter-spacing:-.03em;white-space:nowrap}.cw .wu{font-size:calc(18px*var(--pd-s));font-weight:500;letter-spacing:0;color:var(--pd-mut);margin-left:2px;vertical-align:top;position:relative;top:.22em}.cw .wc{font-size:calc(15px*var(--pd-s));color:var(--pd-mut);line-height:1.3;white-space:normal;text-align:center;margin-top:calc(-8px*var(--pd-s))}';
   /* current weather: shown on the right side of the clock, only when Position is Left and a weather provider exists */
   static hasWeather() { try { const h = document.querySelector('home-assistant'); return !!(h && h.hass && Object.keys(h.hass.states).some(i => i.startsWith('weather.'))); } catch (e) { return false; } }
   static getConfigForm() {
@@ -1123,6 +1124,77 @@ class PDMap extends PDCard {
   }
 }
 
+/* ================= card editor ================= */
+/* A small custom editor so the "State color" dropdown can show a color square beside each name, like Home Assistant's own.
+   Everything else in the editor is Home Assistant's ha-form, built from each card's getConfigForm(). */
+const COLOR_NAMES = ['primary', 'accent', 'disabled', 'red', 'pink', 'purple', 'deep-purple', 'indigo', 'blue', 'light-blue', 'cyan', 'teal', 'green', 'light-green', 'lime', 'yellow', 'amber', 'orange', 'deep-orange', 'brown', 'grey', 'blue-grey', 'black', 'white'];
+const colorLabel = v => (v === 'state' ? 'State color' : v.replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()));
+/* State color first, then every color alphabetically by the name shown */
+const COLOR_LIST = ['state', ...[...COLOR_NAMES].sort((a, b) => colorLabel(a).localeCompare(colorLabel(b)))];
+const colorVar = v => (v === 'primary' ? 'var(--primary-color)' : v === 'accent' ? 'var(--accent-color)' : `var(--${v}-color)`);
+const EDITOR_CSS = `
+:host{display:block}
+.cf{position:relative;margin:8px 0 12px;font-family:var(--paper-font-body1_-_font-family,Roboto,sans-serif);color:var(--primary-text-color)}
+.sel{position:relative;display:flex;align-items:center;min-height:56px;box-sizing:border-box;padding:20px 64px 4px 16px;background:var(--mdc-text-field-fill-color,rgba(127,127,127,.12));border-radius:4px 4px 0 0;border-bottom:1px solid var(--mdc-text-field-idle-line-color,var(--secondary-text-color));cursor:pointer;outline:none}
+.sel:focus-visible,.sel.open{border-bottom:2px solid var(--primary-color)}
+.lab{position:absolute;left:16px;top:7px;font-size:12px;color:var(--secondary-text-color);pointer-events:none}
+.val{display:flex;align-items:center;gap:12px;font-size:16px;min-width:0}
+.val .none{color:var(--secondary-text-color)}
+.sq{flex:none;width:20px;height:20px;border-radius:4px;box-sizing:border-box;border:1px solid rgba(127,127,127,.45);display:grid;place-items:center;--mdc-icon-size:18px}
+.sq.ic{border:0;background:none!important}
+.x,.chev{position:absolute;top:50%;transform:translateY(-50%);width:32px;height:32px;display:grid;place-items:center;border:0;background:none;color:var(--secondary-text-color);cursor:pointer;border-radius:50%;padding:0;font-size:18px;line-height:1}
+.x{right:34px}.chev{right:6px;pointer-events:none}
+.x:hover{background:rgba(127,127,127,.2)}
+.menu{display:none;position:absolute;left:0;right:0;top:100%;z-index:20;max-height:288px;overflow:auto;background:var(--card-background-color,var(--ha-card-background,#fff));box-shadow:0 6px 18px rgba(0,0,0,.4);border-radius:4px;padding:8px 0}
+.menu.open{display:block}
+.it{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 16px;font-size:16px;cursor:pointer}
+.it:hover{background:rgba(127,127,127,.15)}
+.it.on{background:rgba(127,127,127,.22)}
+.help{font-size:12px;color:var(--secondary-text-color);padding:4px 16px 0}
+.msg{padding:12px 16px;color:var(--secondary-text-color)}
+`;
+class PDEditor extends HTMLElement {
+  constructor() { super(); this.attachShadow({ mode: 'open' }); this._cfg = null; this._h = null; this._built = false; this._off = ev => { if (this._open && !ev.composedPath().includes(this._cf)) this._setOpen(false); }; }
+  connectedCallback() { document.addEventListener('click', this._off); }
+  disconnectedCallback() { document.removeEventListener('click', this._off); }
+  set hass(h) { this._h = h; this.shadowRoot.querySelectorAll('ha-form').forEach(f => { f.hass = h; }); }
+  get hass() { return this._h; }
+  setConfig(c) { this._cfg = c; if (this._ready) this._sync(); else if (!this._built) { this._built = true; this._build(); } }
+  _card() { return customElements.get(String((this._cfg && this._cfg.type) || '').replace(/^custom:/, '')); }
+  async _formReady() {
+    if (customElements.get('ha-form')) return true;
+    try { const c = customElements.get('hui-button-card'); if (c && c.getConfigElement) await c.getConfigElement(); } catch (e) { /* try the wait below */ }
+    try { await Promise.race([customElements.whenDefined('ha-form'), new Promise((_, rej) => setTimeout(rej, 3000))]); } catch (e) { /* checked next */ }
+    return !!customElements.get('ha-form');
+  }
+  async _build() {
+    const C = this._card(), r = this.shadowRoot; if (!C) return;
+    const f = C.getConfigForm(), ap = f.schema.find(x => x.name === 'appearance'), ac = f.schema.find(x => x.name === 'actions');
+    this._f = f; this._A = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions');
+    this._B = [...(ap ? [{ ...ap, schema: ap.schema.filter(x => x.name !== 'color') }] : []), ...(ac ? [ac] : [])];
+    if (!(await this._formReady())) { r.innerHTML = `<style>${EDITOR_CSS}</style><div class="msg">The visual editor is not available here. Use the code editor instead.</div>`; return; }
+    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><button class="x" type="button" aria-label="Clear" title="Clear">✕</button><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div><div class="help">${esc(H.color)}</div></div><ha-form id="b"></ha-form>`;
+    this._cf = r.querySelector('.cf'); this._sel = r.querySelector('.sel'); this._menu = r.querySelector('.menu');
+    const wire = (id, schema) => { const el = r.getElementById(id); el.hass = this._h; el.schema = schema; el.computeLabel = f.computeLabel; el.computeHelper = f.computeHelper; el.addEventListener('value-changed', ev => { ev.stopPropagation(); this._emit(ev.detail.value); }); return el; };
+    this._fa = wire('a', this._A); this._fb = wire('b', this._B);
+    this._sel.addEventListener('click', ev => { if (ev.target.closest('.x')) { this._pick(''); return; } this._setOpen(!this._open); });
+    this._sel.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this._setOpen(!this._open); } else if (ev.key === 'Escape') this._setOpen(false); });
+    this._menu.addEventListener('click', ev => { const it = ev.target.closest('.it'); if (it) this._pick(it.dataset.v); });
+    this._ready = true; this._sync();
+  }
+  _sq(v) { return v === 'state' ? `<span class="sq ic"><ha-icon icon="mdi:palette"></ha-icon></span>` : `<span class="sq" style="background:${colorVar(v)}"></span>`; }
+  _cur() { const v = this._cfg && this._cfg.color; return v && v !== 'default' && COLOR_LIST.includes(v) ? v : ''; }
+  _setOpen(o) { this._open = o; this._menu.classList.toggle('open', o); this._sel.classList.toggle('open', o); this._sel.setAttribute('aria-expanded', String(o)); }
+  _pick(v) { this._setOpen(false); const c = { ...this._cfg }; if (v) c.color = v; else delete c.color; this._emit(c); }
+  _emit(c) { const out = {}; Object.keys(c).forEach(k => { if (c[k] !== undefined) out[k] = c[k]; }); this._cfg = out; this._sync(); fire(this, 'config-changed', { config: out }); }
+  _sync() {
+    this._fa.data = this._cfg; this._fb.data = this._cfg;
+    const v = this._cur(); this.shadowRoot.querySelector('.val').innerHTML = v ? `${this._sq(v)}<span>${colorLabel(v)}</span>` : `<span class="none">Card's own colors</span>`;
+    this.shadowRoot.querySelector('.x').style.display = v ? '' : 'none';
+    this.shadowRoot.querySelectorAll('.it').forEach(i => i.classList.toggle('on', i.dataset.v === v));
+  }
+}
+
 /* ================= registration ================= */
 const CARDS = [
   ['tile', PDTile, 'Tile', 'Compact entity tile with icon, state and a level slider (replaces Tile)'],
@@ -1154,6 +1226,7 @@ const CARDS = [
   ['plant', PDPlant, 'Plant status', 'Plant health meters (replaces Plant Status)'],
   ['map', PDMap, 'Map', 'Locations on a map (replaces Map)'],
 ];
+if (!customElements.get('pd-card-editor')) customElements.define('pd-card-editor', PDEditor);
 window.customCards = window.customCards || [];
 for (const [key, cls, name, description] of CARDS) {
   const tag = 'pd-' + key + '-card';
