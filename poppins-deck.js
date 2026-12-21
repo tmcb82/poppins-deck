@@ -863,7 +863,7 @@ class PDClock extends PDCard {
 /* Modern duotone weather icons, drawn in currentColor: the main shape is solid, the supporting shapes are softer.
    They take their color from the card, so the condition / State color rules still apply. */
 const WXI = (() => {
-  const SUN = '#ffca28', GREY = '#b0bec5';
+  const SUN = '#ffca28', GREY = '#b0bec5', BLUE = '#4fc3f7';
   const CLOUD = 'M15 37a8 8 0 0 1-1.2-15.9A11 11 0 0 1 35.2 19.2A9 9 0 0 1 34 37Z';
   const op = o => (o ? ` opacity="${o}"` : '');
   const cl = (t, o) => `<path transform="${t}"${op(o)} fill="currentColor" d="${CLOUD}"/>`;
@@ -871,7 +871,8 @@ const WXI = (() => {
   const dot = (x, y, r, o) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor"${op(o)}/>`;
   const rays = (cx, cy, r1, r2) => Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a); return `M${(cx + r1 * c).toFixed(1)} ${(cy + r1 * s).toFixed(1)}L${(cx + r2 * c).toFixed(1)} ${(cy + r2 * s).toFixed(1)}`; }).join('');
   const flake = (x, y, r, o) => st([0, 60, 120].map(d => { const a = (d * Math.PI) / 180, dx = r * Math.cos(a), dy = r * Math.sin(a); return `M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}`; }).join(''), 2, o);
-  const bolt = t => `<path${t ? ` transform="${t}"` : ''} fill="currentColor" d="M26 26.5l-7.5 11h5.5l-2 8.5 9-12.5h-5.5l2-7Z"/>`;
+  const bolt = (t, fill = 'currentColor') => `<path${t ? ` transform="${t}"` : ''} fill="${fill}" d="M26 26.5l-7.5 11h5.5l-2 8.5 9-12.5h-5.5l2-7Z"/>`;
+  const cloudFill = (t, fill) => `<path transform="${t}" fill="${fill}" d="${CLOUD}"/>`;
   const top = 'translate(1 -3) scale(.9)';
   const I = {
     sunny: dot(24, 24, 9) + st(rays(24, 24, 14, 19.5), 3.4, '.5'),
@@ -884,8 +885,9 @@ const WXI = (() => {
     snowy: cl(top) + flake(16, 37.5, 3.2, '.75') + flake(25, 42, 3.2, '.75') + flake(34, 37.5, 3.2, '.75'),
     'snowy-rainy': cl(top) + st('M15 33.5l-2.5 6.5M34 33.5l-2.5 6.5', 3.2, '.6') + flake(25, 40.5, 3.2, '.75'),
     hail: cl(top) + dot(15, 37.5, 2.6, '.75') + dot(24, 42, 2.6, '.75') + dot(33, 37.5, 2.6, '.75'),
-    lightning: cl('translate(1 -4) scale(.9)', '.55') + bolt(),
-    'lightning-rainy': cl('translate(1 -4) scale(.9)', '.55') + bolt('translate(-5 -1)') + st('M31.5 33l-2.2 5.5M38 33l-2.2 5.5', 3, '.6'),
+    /* Storm icons keep fixed colors: grey cloud, yellow bolt, blue rain. */
+    lightning: cloudFill('translate(1 -4) scale(.9)', GREY) + bolt('', SUN),
+    'lightning-rainy': cloudFill('translate(1 -4) scale(.9)', GREY) + bolt('translate(-5 -1)', SUN) + `<path d="M31.5 33l-2.2 5.5M38 33l-2.2 5.5" fill="none" stroke="${BLUE}" stroke-width="3" stroke-linecap="round"/>`,
     fog: cl('translate(2 -4) scale(.85)', '.5') + st('M9 33h24M15 38.5h25M9 44h17', 3.2),
     windy: st('M6 20h24a5.5 5.5 0 1 0-5.5-5.5', 3.4) + st('M6 28.5h32a5.5 5.5 0 1 1-5.5 5.5', 3.4, '.6') + st('M6 36.5h14a4 4 0 1 1-4 4', 3.4, '.6'),
     exceptional: '<circle cx="24" cy="24" r="17" fill="currentColor" opacity=".35"/><rect x="22" y="14" width="4" height="13" rx="2" fill="currentColor"/>' + dot(24, 32.5, 2.4),
