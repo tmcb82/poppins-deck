@@ -194,6 +194,7 @@ ha-card.fr{display:flex;flex-direction:column}
 .div{height:1px;background:var(--pd-line);margin:6px 0}
 svg text{font-family:inherit}
 ha-state-icon,ha-icon{color:inherit}
+.wi svg,.fi svg{display:block;flex:none;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)}
 `;
 
 /* ================= base class ================= */
@@ -862,6 +863,7 @@ class PDClock extends PDCard {
 /* Modern duotone weather icons, drawn in currentColor: the main shape is solid, the supporting shapes are softer.
    They take their color from the card, so the condition / State color rules still apply. */
 const WXI = (() => {
+  const SUN = '#ffca28', GREY = '#b0bec5';
   const CLOUD = 'M15 37a8 8 0 0 1-1.2-15.9A11 11 0 0 1 35.2 19.2A9 9 0 0 1 34 37Z';
   const op = o => (o ? ` opacity="${o}"` : '');
   const cl = (t, o) => `<path transform="${t}"${op(o)} fill="currentColor" d="${CLOUD}"/>`;
@@ -875,7 +877,8 @@ const WXI = (() => {
     sunny: dot(24, 24, 9) + st(rays(24, 24, 14, 19.5), 3.4, '.5'),
     'clear-night': '<path fill="currentColor" d="M32 9.5A15.5 15.5 0 1 0 38.5 31 12 12 0 0 1 32 9.5Z"/>' + dot(38, 12, 1.9, '.55') + dot(42, 21, 1.3, '.55'),
     cloudy: cl('translate(10 -1) scale(.7)', '.45') + cl('translate(0 4)'),
-    partlycloudy: dot(18, 17, 6.5, '.55') + st(rays(18, 17, 10.5, 14), 2.8, '.4') + cl('translate(3 6) scale(.85)'),
+    /* Partly cloudy and partly sunny are the same two-tone icon: a yellow sun behind a grey cloud, whatever the card's color. */
+    partlycloudy: `<circle cx="18" cy="18" r="8" fill="${SUN}"/>` + `<path d="${rays(18, 18, 12.5, 16.5)}" fill="none" stroke="${SUN}" stroke-width="3" stroke-linecap="round" opacity=".75"/>` + `<path transform="translate(5 8) scale(.82)" fill="${GREY}" d="${CLOUD}"/>`,
     rainy: cl(top) + st('M16 33.5l-2.5 6.5M25 33.5l-2.5 6.5M34 33.5l-2.5 6.5', 3.2, '.6'),
     pouring: cl('translate(1 -5) scale(.9)') + st('M14 31l-2 5.5M22 31l-2 5.5M30 31l-2 5.5M18 40l-2 5.5M26 40l-2 5.5M34 40l-2 5.5', 2.8, '.6'),
     snowy: cl(top) + flake(16, 37.5, 3.2, '.75') + flake(25, 42, 3.2, '.75') + flake(34, 37.5, 3.2, '.75'),
