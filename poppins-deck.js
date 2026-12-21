@@ -793,7 +793,7 @@ class PDWeather extends PDCard {
   _gridRows() { return this._cfg.forecast_count > 0 ? 4 : 2; }
   static defaults = { forecast_type: 'daily', forecast_count: 5, show_details: true };
   static fields = [{ name: 'entity', required: true, selector: { entity: { domain: 'weather' } } }, { name: 'name', selector: TEXT }, { name: 'forecast_type', selector: OPT('daily', 'hourly', 'twice_daily') }, { name: 'forecast_count', selector: NUMB(0, 8) }, { name: 'show_details', selector: BOOL }];
-  static css = '.cur{display:flex;align-items:center;gap:calc(16px*var(--pd-s))}.cur .wi{--mdc-icon-size:calc(58px*var(--pd-s));color:var(--pd-accent);display:grid;place-items:center}.det{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:calc(10px*var(--pd-s))}.det span{display:inline-flex;align-items:center;gap:5px;--mdc-icon-size:calc(16px*var(--pd-s))}.fc{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:calc(16px*var(--pd-s));padding-top:calc(14px*var(--pd-s));border-top:1px solid var(--pd-line)}.fi{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;--mdc-icon-size:calc(30px*var(--pd-s))}.fi ha-icon{color:var(--pd-accent)}ha-card{background-image:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--pd-accent) 24%,transparent),transparent 65%)}';
+  static css = '.cur{display:flex;align-items:center;gap:calc(16px*var(--pd-s))}.cur .wi{--mdc-icon-size:calc(58px*var(--pd-s));color:var(--pd-accent);display:grid;place-items:center}.cur .wi svg,.fi svg,.cw .wi svg{display:block;width:var(--mdc-icon-size);height:var(--mdc-icon-size)}.det{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:calc(10px*var(--pd-s))}.det span{display:inline-flex;align-items:center;gap:5px;--mdc-icon-size:calc(16px*var(--pd-s))}.fc{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;margin-top:calc(16px*var(--pd-s));padding-top:calc(14px*var(--pd-s));border-top:1px solid var(--pd-line)}.fi{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;--mdc-icon-size:calc(30px*var(--pd-s))}.fi svg{color:var(--pd-accent)}ha-card{background-image:radial-gradient(120% 90% at 0% 0%,color-mix(in srgb,var(--pd-accent) 24%,transparent),transparent 65%)}';
   _s() { return this._h.states[this._cfg.entity]; }
   _accent() { const s = this._s(); return s ? wxColor(s.state, fmt(this._h, s)) || null : null; }
   _setup() { this._fc = null; }
@@ -808,9 +808,9 @@ class PDWeather extends PDCard {
     const det = c.show_details ? [a.humidity != null && ['mdi:water-percent', Math.round(a.humidity) + '%'], a.wind_speed != null && ['mdi:weather-windy', `${Math.round(a.wind_speed)} ${a.wind_speed_unit || ''}`], a.pressure != null && ['mdi:gauge', `${Math.round(a.pressure)} ${a.pressure_unit || ''}`], a.apparent_temperature != null && ['mdi:thermometer-lines', `Feels ${r0(a.apparent_temperature)}°`]].filter(Boolean).map(x => `<span>${mi(x[0])}${esc(x[1])}</span>`).join('') : '';
     const fc = (this._fc || []).slice(0, c.forecast_count).map(f => {
       const d = new Date(f.datetime), lab = c.forecast_type === 'hourly' ? d.toLocaleTimeString(lg, { hour: 'numeric' }) : d.toLocaleDateString(lg, { weekday: 'short' }), wi = WX[f.condition] || ['mdi:weather-cloudy'];
-      return `<div class="fi"><div class="t2">${esc(lab)}</div>${mi(wi[0])}<div class="t1">${r0(f.temperature)}°</div>${f.templow != null ? `<div class="t2">${r0(f.templow)}°</div>` : ''}</div>`;
+      return `<div class="fi"><div class="t2">${esc(lab)}</div>${wxSvg(f.condition)}<div class="t1">${r0(f.temperature)}°</div>${f.templow != null ? `<div class="t2">${r0(f.templow)}°</div>` : ''}</div>`;
     }).join('');
-    return `<div class="pad"><div class="cur" data-a data-e="${esc(c.entity)}"><div class="wi">${mi(w[0])}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="big">${r0(a.temperature)}<span class="unit">${esc(tu)}</span></div><div class="t1">${esc(fmt(h, s))}</div></div></div>${det ? `<div class="det t2">${det}</div>` : ''}${fc ? `<div class="fc">${fc}</div>` : ''}</div>`;
+    return `<div class="pad"><div class="cur" data-a data-e="${esc(c.entity)}"><div class="wi">${wxSvg(s.state)}</div><div class="grow"><div class="t2 ell">${esc(c.name || nm(s, c.entity))}</div><div class="big">${r0(a.temperature)}<span class="unit">${esc(tu)}</span></div><div class="t1">${esc(fmt(h, s))}</div></div></div>${det ? `<div class="det t2">${det}</div>` : ''}${fc ? `<div class="fc">${fc}</div>` : ''}</div>`;
   }
 }
 
@@ -849,13 +849,47 @@ class PDClock extends PDCard {
     if (!wid) return `<div class="pad ck ${c.align === 'center' ? 'center' : ''}">${inner}</div>`;
     const s = h.states[wid], a = s.attributes, w = WX[s.state] || ['mdi:weather-cloudy', ''], tu = a.temperature_unit || h.config.unit_system.temperature, cond = fmt(h, s), col = wxColor(s.state, cond);
     const tn = a.temperature != null ? `${esc(Math.round(a.temperature))}<span class="wu">${esc(tu)}</span>` : '—';
-    return `<div class="pad ck wxrow"><div class="cl">${inner}</div><div class="cw" data-a data-e="${esc(wid)}"><div class="wr"><div class="wi" style="${col ? `color:${col}` : ''}">${mi(w[0])}</div><div class="wv">${tn}</div></div><div class="wc">${esc(cond)}</div></div></div>`;
+    return `<div class="pad ck wxrow"><div class="cl">${inner}</div><div class="cw" data-a data-e="${esc(wid)}"><div class="wr"><div class="wi" style="${col ? `color:${col}` : ''}">${wxSvg(s.state)}</div><div class="wv">${tn}</div></div><div class="wc">${esc(cond)}</div></div></div>`;
   }
   _tick() {
     if (!this._card || !this._h) return; const p = this._parts(), q = s => this._card.querySelector(s);
     const t = q('.tt'), d = q('.dt'), g = q('.gr'), pr = q('.pr'); if (t) t.textContent = p.time; if (d) d.textContent = p.date; if (g) g.textContent = p.g; if (pr) pr.textContent = p.per;
   }
 }
+
+/* ================= weather icons ================= */
+/* Modern duotone weather icons, drawn in currentColor: the main shape is solid, the supporting shapes are softer.
+   They take their color from the card, so the condition / State color rules still apply. */
+const WXI = (() => {
+  const CLOUD = 'M15 37a8 8 0 0 1-1.2-15.9A11 11 0 0 1 35.2 19.2A9 9 0 0 1 34 37Z';
+  const op = o => (o ? ` opacity="${o}"` : '');
+  const cl = (t, o) => `<path transform="${t}"${op(o)} fill="currentColor" d="${CLOUD}"/>`;
+  const st = (d, w, o) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"${op(o)}/>`;
+  const dot = (x, y, r, o) => `<circle cx="${x}" cy="${y}" r="${r}" fill="currentColor"${op(o)}/>`;
+  const rays = (cx, cy, r1, r2) => Array.from({ length: 8 }, (_, i) => { const a = (i * Math.PI) / 4, c = Math.cos(a), s = Math.sin(a); return `M${(cx + r1 * c).toFixed(1)} ${(cy + r1 * s).toFixed(1)}L${(cx + r2 * c).toFixed(1)} ${(cy + r2 * s).toFixed(1)}`; }).join('');
+  const flake = (x, y, r, o) => st([0, 60, 120].map(d => { const a = (d * Math.PI) / 180, dx = r * Math.cos(a), dy = r * Math.sin(a); return `M${(x - dx).toFixed(1)} ${(y - dy).toFixed(1)}L${(x + dx).toFixed(1)} ${(y + dy).toFixed(1)}`; }).join(''), 2, o);
+  const bolt = t => `<path${t ? ` transform="${t}"` : ''} fill="currentColor" d="M26 26.5l-7.5 11h5.5l-2 8.5 9-12.5h-5.5l2-7Z"/>`;
+  const top = 'translate(1 -3) scale(.9)';
+  const I = {
+    sunny: dot(24, 24, 9) + st(rays(24, 24, 14, 19.5), 3.4, '.5'),
+    'clear-night': '<path fill="currentColor" d="M32 9.5A15.5 15.5 0 1 0 38.5 31 12 12 0 0 1 32 9.5Z"/>' + dot(38, 12, 1.9, '.55') + dot(42, 21, 1.3, '.55'),
+    cloudy: cl('translate(10 -1) scale(.7)', '.45') + cl('translate(0 4)'),
+    partlycloudy: dot(18, 17, 6.5, '.55') + st(rays(18, 17, 10.5, 14), 2.8, '.4') + cl('translate(3 6) scale(.85)'),
+    rainy: cl(top) + st('M16 33.5l-2.5 6.5M25 33.5l-2.5 6.5M34 33.5l-2.5 6.5', 3.2, '.6'),
+    pouring: cl('translate(1 -5) scale(.9)') + st('M14 31l-2 5.5M22 31l-2 5.5M30 31l-2 5.5M18 40l-2 5.5M26 40l-2 5.5M34 40l-2 5.5', 2.8, '.6'),
+    snowy: cl(top) + flake(16, 37.5, 3.2, '.75') + flake(25, 42, 3.2, '.75') + flake(34, 37.5, 3.2, '.75'),
+    'snowy-rainy': cl(top) + st('M15 33.5l-2.5 6.5M34 33.5l-2.5 6.5', 3.2, '.6') + flake(25, 40.5, 3.2, '.75'),
+    hail: cl(top) + dot(15, 37.5, 2.6, '.75') + dot(24, 42, 2.6, '.75') + dot(33, 37.5, 2.6, '.75'),
+    lightning: cl('translate(1 -4) scale(.9)', '.55') + bolt(),
+    'lightning-rainy': cl('translate(1 -4) scale(.9)', '.55') + bolt('translate(-5 -1)') + st('M31.5 33l-2.2 5.5M38 33l-2.2 5.5', 3, '.6'),
+    fog: cl('translate(2 -4) scale(.85)', '.5') + st('M9 33h24M15 38.5h25M9 44h17', 3.2),
+    windy: st('M6 20h24a5.5 5.5 0 1 0-5.5-5.5', 3.4) + st('M6 28.5h32a5.5 5.5 0 1 1-5.5 5.5', 3.4, '.6') + st('M6 36.5h14a4 4 0 1 1-4 4', 3.4, '.6'),
+    exceptional: '<circle cx="24" cy="24" r="17" fill="currentColor" opacity=".35"/><rect x="22" y="14" width="4" height="13" rx="2" fill="currentColor"/>' + dot(24, 32.5, 2.4),
+  };
+  I['windy-variant'] = I.windy;
+  return I;
+})();
+const wxSvg = state => `<svg viewBox="0 0 48 48" aria-hidden="true" focusable="false">${WXI[state] || WXI.cloudy}</svg>`;
 
 const PAL = ['var(--pd-accent)', '#ff922b', '#51cf66', '#f06595', '#cc5de8', '#ffd43b', '#22b8cf', '#a9e34b'];
 
