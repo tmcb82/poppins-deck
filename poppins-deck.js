@@ -193,6 +193,7 @@ ha-card.fr{display:flex;flex-direction:column}
 .sec{padding:calc(12px*var(--pd-s)) 0 4px;font-size:calc(12px*var(--pd-s));font-weight:600;color:var(--pd-mut)}
 .div{height:1px;background:var(--pd-line);margin:6px 0}
 svg text{font-family:inherit}
+ha-state-icon,ha-icon{color:inherit}
 `;
 
 /* ================= base class ================= */
