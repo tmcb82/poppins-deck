@@ -115,7 +115,7 @@ const L = {
   show_slider: 'Show slider', secondary_attribute: 'Secondary attribute', show_last_changed: 'Show last changed', unit: 'Unit override', hours: 'Hours of history',
   show_range: 'Show min / max', graph: 'Graph style', min: 'Minimum', max: 'Maximum', show_segments: 'Show colored segments', columns: 'Columns', gap: 'Gap (px)', mode: 'Layout',
   show_header_toggle: 'Show header toggle', max_height: 'Max height (px)', state_filter: 'Show when state is', domain: 'Domain (auto-list)', empty_text: 'Text when empty',
-  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', icon_color: 'Icon color', badge_icon: 'Badge icon', badge_color: 'Badge color', picture: 'Picture', primary: 'Primary', secondary: 'Secondary', multiline_secondary: 'Multiline secondary', layout: 'Layout', fill_container: 'Fill container', vertical: 'Vertical layout', features_position: 'Features position', entity_id: 'Only update on these entities', icon_tap_action: 'Icon tap action', icon_hold_action: 'Icon hold action', icon_double_tap_action: 'Icon double tap action', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
+  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', icon_color: 'Icon color', badge_icon: 'Badge icon', badge_text: 'Badge text', badge_color: 'Badge color', picture: 'Picture', primary: 'Primary', secondary: 'Secondary', multiline_secondary: 'Multiline secondary', layout: 'Layout', fill_container: 'Fill container', vertical: 'Vertical layout', features_position: 'Features position', entity_id: 'Only update on these entities', icon_tap_action: 'Icon tap action', icon_hold_action: 'Icon hold action', icon_double_tap_action: 'Icon double tap action', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
   show_source: 'Show source picker', show_volume: 'Show volume', format: 'Time format', show_seconds: 'Show seconds', show_date: 'Show date', show_greeting: 'Show greeting',
   greeting: 'Greeting text', timezone: 'Time zone', align: 'Position', show_weather: 'Show current weather', weather_entity: 'Weather entity', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
@@ -1182,7 +1182,7 @@ class PDMap extends PDCard {
 /* ================= Template card ================= */
 /* Every option of the Mushroom Template Card (current and legacy names), drawn like the Poppins Tile Card.
    Text, icon, color, picture and badge fields accept Home Assistant templates. */
-const TPL_KEYS = ['icon', 'color', 'icon_color', 'primary', 'secondary', 'badge_icon', 'badge_color', 'picture'];
+const TPL_KEYS = ['icon', 'color', 'icon_color', 'primary', 'secondary', 'badge_icon', 'badge_text', 'badge_color', 'picture'];
 const isTpl = t => /{{|{%|{#/.test(String(t));
 const tplColor = (v, s) => {
   v = String(v == null ? '' : v).trim(); if (!v || /^(none|default)$/i.test(v)) return null;
@@ -1197,7 +1197,7 @@ class PDTemplate extends PDCard {
     { name: 'entity', selector: { entity: {} } }, { name: 'area', selector: { area: {} } },
     { name: 'primary', selector: { text: { multiline: true } } }, { name: 'secondary', selector: { text: { multiline: true } } },
     { name: 'icon', selector: { text: { multiline: true } } }, { name: 'color', selector: { text: { multiline: true } } },
-    { name: 'picture', selector: { text: { multiline: true } } }, { name: 'badge_icon', selector: { text: { multiline: true } } }, { name: 'badge_color', selector: { text: { multiline: true } } },
+    { name: 'picture', selector: { text: { multiline: true } } }, { name: 'badge_icon', selector: { text: { multiline: true } } }, { name: 'badge_text', selector: { text: { multiline: true } } }, { name: 'badge_color', selector: { text: { multiline: true } } },
     { name: 'layout', selector: OPT({ value: 'default', label: 'Default' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }) },
     { name: 'multiline_secondary', selector: BOOL }, { name: 'fill_container', selector: BOOL },
     { name: 'features_position', selector: OPT({ value: 'bottom', label: 'Bottom' }, { value: 'inline', label: 'Inline' }) },
@@ -1211,9 +1211,9 @@ class PDTemplate extends PDCard {
     const ap = f.schema.filter(x => x.name === 'appearance').map(x => ({ ...x, schema: x.schema.filter(y => y.name !== 'color') }));
     const fields = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions').map(x => (x.name === 'color' ? (({ default: _d, ...rest }) => rest)(x) : x));
     const ac = f.schema.filter(x => x.name === 'actions');
-    return { ...f, schema: [...fields, ...ap, ...ac, iconActions], computeHelper: s => (['primary', 'secondary', 'icon', 'color', 'picture', 'badge_icon', 'badge_color'].includes(s.name) ? 'Supports templates, e.g. {{ states(entity) }}' : s.name === 'fill_container' ? 'Stretch to fill the grid cell' : s.name === 'entity_id' ? 'Only needed if automatic detection misses an entity used in a template' : f.computeHelper(s)) };
+    return { ...f, schema: [...fields, ...ap, ...ac, iconActions], computeHelper: s => (['primary', 'secondary', 'icon', 'color', 'picture', 'badge_icon', 'badge_text', 'badge_color'].includes(s.name) ? 'Supports templates, e.g. {{ states(entity) }}' : s.name === 'fill_container' ? 'Stretch to fill the grid cell' : s.name === 'entity_id' ? 'Only needed if automatic detection misses an entity used in a template' : f.computeHelper(s)) };
   }
-  static css = `.tp{display:flex;flex-direction:column;justify-content:center;gap:calc(10px*var(--pd-s))}.tp .row{align-items:center}.tp.v .row{flex-direction:column;text-align:center;gap:calc(8px*var(--pd-s))}.tp.v .grow{width:100%}.icw{position:relative;flex:none;display:grid}.ico.pic{background-size:cover;background-position:center;border:0}.bdg{position:absolute;top:calc(-3px*var(--pd-s));right:calc(-3px*var(--pd-s));width:calc(20px*var(--pd-s));height:calc(20px*var(--pd-s));border-radius:50%;display:grid;place-items:center;color:#fff;--mdc-icon-size:calc(13px*var(--pd-s));box-shadow:0 0 0 2px var(--pd-bg,var(--ha-card-background,var(--card-background-color,#1f1f23)))}.t2.ml{white-space:normal;overflow:visible;text-overflow:clip}.ftw{min-width:0}.ftw.inl{flex:none;max-width:55%}.tp.v .ico{width:calc(64px*var(--pd-s));height:calc(64px*var(--pd-s));--mdc-icon-size:calc(34px*var(--pd-s))}ha-card.nofill{height:auto}`;
+  static css = `.tp{display:flex;flex-direction:column;justify-content:center;gap:calc(10px*var(--pd-s))}.tp .row{align-items:center}.tp.v .row{flex-direction:column;text-align:center;gap:calc(8px*var(--pd-s))}.tp.v .grow{width:100%}.icw{position:relative;flex:none;display:grid}.ico.pic{background-size:cover;background-position:center;border:0}.bdg{position:absolute;top:calc(-4px*var(--pd-s));right:calc(-4px*var(--pd-s));min-width:calc(20px*var(--pd-s));height:calc(20px*var(--pd-s));padding:0 calc(5px*var(--pd-s));box-sizing:border-box;border-radius:99px;display:inline-flex;align-items:center;justify-content:center;gap:calc(2px*var(--pd-s));color:#fff;font-size:calc(11px*var(--pd-s));font-weight:600;line-height:1;white-space:nowrap;--mdc-icon-size:calc(13px*var(--pd-s));box-shadow:0 0 0 2px var(--pd-bg,var(--ha-card-background,var(--card-background-color,#1f1f23)))}.bdg.ic{padding:0}.t2.ml{white-space:normal;overflow:visible;text-overflow:clip}.ftw{min-width:0}.ftw.inl{flex:none;max-width:55%}.tp.v .ico{width:calc(64px*var(--pd-s));height:calc(64px*var(--pd-s));--mdc-icon-size:calc(34px*var(--pd-s))}ha-card.nofill{height:auto}`;
   _isState() { return true; }
   _stateAccent() { return null; }
   _ents() { const c = this._cfg; return [c.entity, ...[].concat(c.entity_id || [])].filter(Boolean); }
@@ -1256,8 +1256,8 @@ class PDTemplate extends PDCard {
     else if (s) glyph = ic(c.entity, '');
     const picUrl = pic ? (h.hassUrl && String(pic).startsWith('/') ? h.hassUrl(pic) : pic) : '';
     const hasIcon = !!(pic || iconT || s);
-    const bIcon = this._v('badge_icon'), bCol = tplColor(this._v('badge_color'), s) || 'var(--pd-accent)';
-    const badge = bIcon ? `<div class="bdg" style="background:${esc(bCol)}">${mi(bIcon)}</div>` : '';
+    const bIcon = this._v('badge_icon'), bText = this._v('badge_text'), bCol = tplColor(this._v('badge_color'), s) || 'var(--pd-accent)';
+    const badge = bIcon || bText ? `<div class="bdg${bIcon && !bText ? ' ic' : ''}" style="background:${esc(bCol)}">${bIcon ? mi(bIcon) : ''}${bText ? `<span>${esc(bText)}</span>` : ''}</div>` : '';
     const bubble = hasIcon ? `<div class="icw" data-a data-ia><div class="ico${lit ? ' on' : ''}${pic ? ' pic' : ''}" style="${col ? `--pd-icon:${esc(col)};` : ''}${pic ? `background-image:url('${esc(picUrl)}')` : ''}">${glyph}</div>${badge}</div>` : '';
     const texts = `<div class="grow">${prim ? `<div class="t1 ell">${esc(prim)}</div>` : ''}${sec ? `<div class="t2 ${c.multiline_secondary ? 'ml' : 'ell'}">${esc(sec)}</div>` : ''}</div>`;
     const feats = c.features && c.features.length, inl = feats && c.features_position === 'inline';

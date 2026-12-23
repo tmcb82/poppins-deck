@@ -90,7 +90,7 @@ badge_color: orange
 | `icon` | Template, for example `mdi:home`. Empty uses the entity's own icon |
 | `color` (or legacy `icon_color`) | Template. Home Assistant color names (`red`, `deep-orange`, ...), `state`, hex (`#ff7800`), `rgb(255,120,0)` or `255, 120, 0`. Without it the icon follows the entity's state color |
 | `picture` | Template, an image URL shown in place of the icon |
-| `badge_icon`, `badge_color` | Template. A small badge on the corner of the icon |
+| `badge_icon`, `badge_text`, `badge_color` | Template. A small badge on the corner of the icon: an icon, a short text (such as a count), or both. `badge_color` sets its background |
 | `layout` | `default`, `horizontal` or `vertical` (legacy), or `vertical: true` |
 | `multiline_secondary` | Let the secondary text wrap instead of cutting it off |
 | `fill_container` | Stretch to the grid cell (on by default here, so it fits sections like the Tile card) |
