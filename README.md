@@ -1,6 +1,6 @@
 # Poppins Deck
 
-28 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+29 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -33,6 +33,7 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 
 | Home Assistant card | Poppins Deck card |
 | --- | --- |
+| Mushroom Template card | `pd-template-card` (all Mushroom Template options, drawn like the Tile card, see below) |
 | Tile | `pd-tile-card` (adds a brightness / position / volume slider) |
 | Button | `pd-button-card` |
 | Entity | `pd-entity-card` |
@@ -65,6 +66,41 @@ in list cards (`entities`, `glance`, `picture`) are set in the code editor with
 Not replaced: Conditional (works fine inside `pd-grid-card`), Energy cards, Badges
 (use `pd-heading-card` badges or `pd-glance-card`).
 
+## Template card (`pd-template-card`)
+
+Every option of the Mushroom Template card, with the look of the Tile card. Text, icon, color, picture and badge
+fields are Home Assistant templates, rendered by Home Assistant itself.
+
+```yaml
+type: custom:pd-template-card
+entity: sensor.living_room_temperature
+primary: "{{ state_attr(entity, 'friendly_name') }}"
+secondary: "{{ states(entity) }} °C"
+icon: mdi:thermometer
+color: "{{ 'red' if states(entity) | float > 25 else 'blue' }}"
+badge_icon: "{% if states(entity) | float > 25 %}mdi:alert{% endif %}"
+badge_color: orange
+```
+
+| Option | What it does |
+| --- | --- |
+| `entity` | Optional. Used for the default text and icon, state color, actions and as `entity` in templates |
+| `area` | Optional. Available as `area` in templates and passed to card features |
+| `primary`, `secondary` | Template text. If you leave them out and set an `entity`, they default to its name and state (set to `""` to hide) |
+| `icon` | Template, for example `mdi:home`. Empty uses the entity's own icon |
+| `color` (or legacy `icon_color`) | Template. Home Assistant color names (`red`, `deep-orange`, ...), `state`, hex (`#ff7800`), `rgb(255,120,0)` or `255, 120, 0`. Without it the icon follows the entity's state color |
+| `picture` | Template, an image URL shown in place of the icon |
+| `badge_icon`, `badge_color` | Template. A small badge on the corner of the icon |
+| `layout` | `default`, `horizontal` or `vertical` (legacy), or `vertical: true` |
+| `multiline_secondary` | Let the secondary text wrap instead of cutting it off |
+| `fill_container` | Stretch to the grid cell (on by default here, so it fits sections like the Tile card) |
+| `features`, `features_position` | Home Assistant card features (for example `light-brightness`), `bottom` or `inline`. YAML only. Needs a Home Assistant that has card features |
+| `entity_id` | Extra entities whose changes should refresh the templates |
+| `tap_action`, `hold_action`, `double_tap_action` | Card actions. Default tap opens the entity's details |
+| `icon_tap_action`, `icon_hold_action`, `icon_double_tap_action` | Actions for the icon only. If unset the icon uses the card actions |
+
+Templates can use `entity`, `area`, `user` and `config`. Actions also support `fire-dom-event`.
+
 ## Sections grid sizes
 
 Each card reports a default size to the sections layout (12 columns per section, rows
@@ -83,6 +119,7 @@ adapt to whatever size you choose:
 | Card | Default (columns × rows) | Minimum |
 | --- | --- | --- |
 | Tile | 6 × 2 (3 with a slider) | 4 × 1 |
+| Template | 6 × 2 (3 vertical or with bottom features) | 3 × 1 |
 | Button | 4 × 3 | 3 × 2 |
 | Entity, Statistic | 6 × 2 | 3 × 2 |
 | Sensor | 6 × 3 | 3 × 2 |

@@ -115,7 +115,7 @@ const L = {
   show_slider: 'Show slider', secondary_attribute: 'Secondary attribute', show_last_changed: 'Show last changed', unit: 'Unit override', hours: 'Hours of history',
   show_range: 'Show min / max', graph: 'Graph style', min: 'Minimum', max: 'Maximum', show_segments: 'Show colored segments', columns: 'Columns', gap: 'Gap (px)', mode: 'Layout',
   show_header_toggle: 'Show header toggle', max_height: 'Max height (px)', state_filter: 'Show when state is', domain: 'Domain (auto-list)', empty_text: 'Text when empty',
-  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
+  step: 'Step', show_presets: 'Show presets', show_modes: 'Show HVAC modes', icon_color: 'Icon color', badge_icon: 'Badge icon', badge_color: 'Badge color', picture: 'Picture', primary: 'Primary', secondary: 'Secondary', multiline_secondary: 'Multiline secondary', layout: 'Layout', fill_container: 'Fill container', vertical: 'Vertical layout', features_position: 'Features position', entity_id: 'Only update on these entities', icon_tap_action: 'Icon tap action', icon_hold_action: 'Icon hold action', icon_double_tap_action: 'Icon double tap action', show_color_temp: 'Show color temperature', show_brightness: 'Show brightness', show_colors: 'Show color swatches',
   show_source: 'Show source picker', show_volume: 'Show volume', format: 'Time format', show_seconds: 'Show seconds', show_date: 'Show date', show_greeting: 'Show greeting',
   greeting: 'Greeting text', timezone: 'Time zone', align: 'Position', show_weather: 'Show current weather', weather_entity: 'Weather entity', days: 'Days ahead', max_events: 'Max events', show_location: 'Show location', show_completed: 'Show completed',
   max_items: 'Max items', content: 'Content', text_size: 'Text size', url: 'Web address', height: 'Height (px)', allow_interaction: 'Allow interaction', image: 'Image URL',
@@ -328,12 +328,14 @@ class PDCard extends HTMLElement {
   _exec(a, type) {
     const h = this._h, tog = TOG.has(dom(a.entity || 'x.x'));
     let cfg = a[type + '_action'];
-    if (!cfg) cfg = type === 'tap' ? { action: tog ? 'toggle' : 'more-info' } : type === 'hold' ? { action: tog ? 'more-info' : 'none' } : { action: 'none' };
+    const dt = this.constructor.defTap;
+    if (!cfg) cfg = type === 'tap' ? { action: dt || (tog ? 'toggle' : 'more-info') } : type === 'hold' ? { action: !dt && tog ? 'more-info' : 'none' } : { action: 'none' };
     if (navigator.vibrate && type === 'tap') navigator.vibrate(8);
     const ent = cfg.entity || a.entity;
     switch (cfg.action) {
       case 'toggle': if (ent) toggleEnt(h, ent); break;
       case 'more-info': if (ent) fire(this, 'hass-more-info', { entityId: ent }); break;
+      case 'fire-dom-event': fire(this, 'll-custom', cfg); break;
       case 'navigate': if (cfg.navigation_path) { history.pushState(null, '', cfg.navigation_path); window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } })); } break;
       case 'url': if (cfg.url_path) window.open(cfg.url_path, '_blank'); break;
       case 'perform-action': case 'call-service': {
@@ -1177,6 +1179,108 @@ class PDMap extends PDCard {
   }
 }
 
+/* ================= Template card ================= */
+/* Every option of the Mushroom Template Card (current and legacy names), drawn like the Poppins Tile Card.
+   Text, icon, color, picture and badge fields accept Home Assistant templates. */
+const TPL_KEYS = ['icon', 'color', 'icon_color', 'primary', 'secondary', 'badge_icon', 'badge_color', 'picture'];
+const isTpl = t => /{{|{%|{#/.test(String(t));
+const tplColor = (v, s) => {
+  v = String(v == null ? '' : v).trim(); if (!v || /^(none|default)$/i.test(v)) return null;
+  if (v === 'state') return s ? stateColor(s) : null;
+  const m = v.match(/^\[?\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\]?$/); if (m) return `rgb(${m[1]},${m[2]},${m[3]})`;
+  return css(v) || v;
+};
+class PDTemplate extends PDCard {
+  static cols = 6; static rows = 2; static minCols = 3; static minRows = 1; static size = 2; static noVariant = true; static fit = true; static defTap = 'more-info';
+  static defaults = { fill_container: true, multiline_secondary: false, features_position: 'bottom' };
+  static fields = [
+    { name: 'entity', selector: { entity: {} } }, { name: 'area', selector: { area: {} } },
+    { name: 'primary', selector: { text: { multiline: true } } }, { name: 'secondary', selector: { text: { multiline: true } } },
+    { name: 'icon', selector: { text: { multiline: true } } }, { name: 'color', selector: { text: { multiline: true } } },
+    { name: 'picture', selector: { text: { multiline: true } } }, { name: 'badge_icon', selector: { text: { multiline: true } } }, { name: 'badge_color', selector: { text: { multiline: true } } },
+    { name: 'layout', selector: OPT({ value: 'default', label: 'Default' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'vertical', label: 'Vertical' }) },
+    { name: 'multiline_secondary', selector: BOOL }, { name: 'fill_container', selector: BOOL },
+    { name: 'features_position', selector: OPT({ value: 'bottom', label: 'Bottom' }, { value: 'inline', label: 'Inline' }) },
+    { name: 'entity_id', selector: { entity: { multiple: true } } },
+  ];
+  static noColorPicker = true;
+  static getStubConfig() { return { primary: 'Hello, {{ user }}', secondary: 'How are you?', icon: 'mdi:hand-wave' }; }
+  static getConfigForm() {
+    const f = super.getConfigForm();
+    const iconActions = { name: 'icon_actions', type: 'expandable', flatten: true, title: 'Icon actions', icon: 'mdi:gesture-tap-button', schema: [{ name: 'icon_tap_action', selector: { ui_action: {} } }, { name: 'icon_hold_action', selector: { ui_action: {} } }, { name: 'icon_double_tap_action', selector: { ui_action: {} } }] };
+    const ap = f.schema.filter(x => x.name === 'appearance').map(x => ({ ...x, schema: x.schema.filter(y => y.name !== 'color') }));
+    const fields = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions').map(x => (x.name === 'color' ? (({ default: _d, ...rest }) => rest)(x) : x));
+    const ac = f.schema.filter(x => x.name === 'actions');
+    return { ...f, schema: [...fields, ...ap, ...ac, iconActions], computeHelper: s => (['primary', 'secondary', 'icon', 'color', 'picture', 'badge_icon', 'badge_color'].includes(s.name) ? 'Supports templates, e.g. {{ states(entity) }}' : s.name === 'fill_container' ? 'Stretch to fill the grid cell' : s.name === 'entity_id' ? 'Only needed if automatic detection misses an entity used in a template' : f.computeHelper(s)) };
+  }
+  static css = `.tp{display:flex;flex-direction:column;justify-content:center;gap:calc(10px*var(--pd-s))}.tp .row{align-items:center}.tp.v .row{flex-direction:column;text-align:center;gap:calc(8px*var(--pd-s))}.tp.v .grow{width:100%}.icw{position:relative;flex:none;display:grid}.ico.pic{background-size:cover;background-position:center;border:0}.bdg{position:absolute;top:calc(-3px*var(--pd-s));right:calc(-3px*var(--pd-s));width:calc(20px*var(--pd-s));height:calc(20px*var(--pd-s));border-radius:50%;display:grid;place-items:center;color:#fff;--mdc-icon-size:calc(13px*var(--pd-s));box-shadow:0 0 0 2px var(--pd-bg,var(--ha-card-background,var(--card-background-color,#1f1f23)))}.t2.ml{white-space:normal;overflow:visible;text-overflow:clip}.ftw{min-width:0}.ftw.inl{flex:none;max-width:55%}.tp.v .ico{width:calc(64px*var(--pd-s));height:calc(64px*var(--pd-s));--mdc-icon-size:calc(34px*var(--pd-s))}ha-card.nofill{height:auto}`;
+  _isState() { return true; }
+  _stateAccent() { return null; }
+  _ents() { const c = this._cfg; return [c.entity, ...[].concat(c.entity_id || [])].filter(Boolean); }
+  _cls() { return this._cfg.fill_container === false ? 'nofill' : ''; }
+  _gridRows() { const c = this._cfg, vert = c.vertical === true || c.layout === 'vertical', ft = c.features && c.features.length && c.features_position !== 'inline'; return (vert ? 3 : 2) + (ft ? 1 : 0); }
+  _actions(el) {
+    const c = this._cfg, icon = el.dataset.ia !== undefined;
+    return { entity: c.entity, tap_action: (icon && c.icon_tap_action) || c.tap_action, hold_action: (icon && c.icon_hold_action) || c.hold_action, double_tap_action: (icon && c.icon_double_tap_action) || c.double_tap_action };
+  }
+  /* ---- templates ---- */
+  _onStart() {
+    const c = this._cfg, h = this._h; this._ok = true; this._unsubs = []; this._tpl = {};
+    const vars = { entity: c.entity, area: c.area, user: h.user && h.user.name, config: c };
+    TPL_KEYS.forEach(k => {
+      const t = c[k]; if (t == null || t === '') return;
+      if (!isTpl(t)) { this._tpl[k] = String(t); return; }
+      h.connection.subscribeMessage(m => { this._tpl[k] = m.result == null ? '' : String(m.result); this._render(); },
+        { type: 'render_template', template: String(t), variables: vars, entity_ids: c.entity_id ? [].concat(c.entity_id) : undefined, strict: false, report_errors: false })
+        .then(u => { if (this._ok) this._unsubs.push(u); else u(); }).catch(e => console.warn('pd-template-card', e));
+    });
+    this._render();
+  }
+  _onStop() { this._ok = false; (this._unsubs || []).forEach(u => u()); this._unsubs = []; }
+  _v(k) { const c = this._cfg; if (c[k] === undefined || c[k] === null) return undefined; return this._tpl && k in this._tpl ? this._tpl[k] : ''; }
+  /* ---- display ---- */
+  _body() {
+    const c = this._cfg, h = this._h, s = c.entity && h.states[c.entity];
+    if (c.entity && !s) return missing(c.entity);
+    let prim = this._v('primary'), sec = this._v('secondary');
+    if (prim === undefined && s) prim = nm(s, c.entity);
+    if (sec === undefined && s) sec = fmt(h, s);
+    const iconT = this._v('icon'), pic = this._v('picture');
+    let cr = this._v('color'); if (cr === undefined || cr === '') cr = this._v('icon_color');
+    const forced = !(cr === undefined || cr === '' || cr === 'state');
+    const col = forced ? tplColor(cr, s) : (s ? stateColor(s) : null), lit = forced ? !!col : isActive(s);
+    const vert = c.vertical === true || c.layout === 'vertical';
+    let glyph = '';
+    if (pic) glyph = '';
+    else if (iconT) glyph = mi(iconT);
+    else if (s) glyph = ic(c.entity, '');
+    const picUrl = pic ? (h.hassUrl && String(pic).startsWith('/') ? h.hassUrl(pic) : pic) : '';
+    const hasIcon = !!(pic || iconT || s);
+    const bIcon = this._v('badge_icon'), bCol = tplColor(this._v('badge_color'), s) || 'var(--pd-accent)';
+    const badge = bIcon ? `<div class="bdg" style="background:${esc(bCol)}">${mi(bIcon)}</div>` : '';
+    const bubble = hasIcon ? `<div class="icw" data-a data-ia><div class="ico${lit ? ' on' : ''}${pic ? ' pic' : ''}" style="${col ? `--pd-icon:${esc(col)};` : ''}${pic ? `background-image:url('${esc(picUrl)}')` : ''}">${glyph}</div>${badge}</div>` : '';
+    const texts = `<div class="grow">${prim ? `<div class="t1 ell">${esc(prim)}</div>` : ''}${sec ? `<div class="t2 ${c.multiline_secondary ? 'ml' : 'ell'}">${esc(sec)}</div>` : ''}</div>`;
+    const feats = c.features && c.features.length, inl = feats && c.features_position === 'inline';
+    return `<div class="pad tp${vert ? ' v' : ''}"><div class="row" data-a>${bubble}${texts}${inl ? '<div class="ftw inl"></div>' : ''}</div>${feats && !inl ? '<div class="ftw"></div>' : ''}</div>`;
+  }
+  /* ---- card features (Home Assistant's own tile features, loaded on demand) ---- */
+  async _featureEl() {
+    if (this._fe) return this._fe;
+    if (!customElements.get('hui-card-features')) {
+      try { const hp = await window.loadCardHelpers(); hp.createCardElement({ type: 'tile', entity: this._cfg.entity || 'sun.sun' }); await Promise.race([customElements.whenDefined('hui-card-features'), new Promise((_, r) => setTimeout(r, 3000))]); } catch (e) { /* not available in this Home Assistant */ }
+    }
+    if (!customElements.get('hui-card-features')) { console.warn('pd-template-card: card features are not available in this Home Assistant'); return null; }
+    this._fe = document.createElement('hui-card-features'); return this._fe;
+  }
+  async _post() {
+    const c = this._cfg, host = this._card.querySelector('.ftw'); if (!host || !c.features || !c.features.length) return;
+    const el = await this._featureEl(); const host2 = this._card && this._card.querySelector('.ftw'); if (!el || !host2) return;
+    const s = c.entity && this._h.states[c.entity]; host2.replaceChildren(el);
+    el.hass = this._h; el.stateObj = s; el.features = c.features; el.context = { entity_id: c.entity, area_id: c.area };
+    let cr = this._v('color'); if (cr === undefined || cr === '') cr = this._v('icon_color'); const fc = cr && cr !== 'state' ? tplColor(cr, s) : (s ? stateColor(s) : null); if (fc) el.color = fc;
+  }
+}
+
 /* ================= card editor ================= */
 /* A small custom editor so the "State color" dropdown can show a color square beside each name, like Home Assistant's own.
    Everything else in the editor is Home Assistant's ha-form, built from each card's getConfigForm(). */
@@ -1219,25 +1323,29 @@ class PDEditor extends HTMLElement {
   async _build() {
     const C = this._card(), r = this.shadowRoot; if (!C) return;
     const f = C.getConfigForm(), ap = f.schema.find(x => x.name === 'appearance'), ac = f.schema.find(x => x.name === 'actions');
-    this._f = f; this._A = f.schema.filter(x => x.name !== 'appearance' && x.name !== 'actions');
-    this._B = [...(ap ? [{ ...ap, schema: ap.schema.filter(x => x.name !== 'color') }] : []), ...(ac ? [ac] : [])];
+    this._f = f; this._A = f.schema.filter(x => !['appearance', 'actions', 'icon_actions'].includes(x.name));
+    const ia = f.schema.find(x => x.name === 'icon_actions');
+    this._B = [...(ap ? [{ ...ap, schema: ap.schema.filter(x => x.name !== 'color') }] : []), ...(ac ? [ac] : []), ...(ia ? [ia] : [])];
     if (!(await this._formReady())) { r.innerHTML = `<style>${EDITOR_CSS}</style><div class="msg">The visual editor is not available here. Use the code editor instead.</div>`; return; }
-    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form><div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div></div><ha-form id="b"></ha-form>`;
-    this._cf = r.querySelector('.cf'); this._sel = r.querySelector('.sel'); this._menu = r.querySelector('.menu');
+    r.innerHTML = `<style>${EDITOR_CSS}</style><ha-form id="a"></ha-form>${C.noColorPicker ? '' : `<div class="cf"><div class="sel" tabindex="0" role="combobox" aria-haspopup="listbox" aria-expanded="false"><span class="lab">State color</span><div class="val"></div><span class="chev">▾</span></div><div class="menu" role="listbox">${COLOR_LIST.map(v => `<div class="it" role="option" data-v="${v}">${this._sq(v)}<span>${colorLabel(v)}</span></div>`).join('')}</div></div>`}<ha-form id="b"></ha-form>`;
+    this._cf = r.querySelector('.cf'); this._sel = r.querySelector('.sel'); this._menu = r.querySelector('.menu'); this._hasColor = !!this._sel;
     const wire = (id, schema) => { const el = r.getElementById(id); el.hass = this._h; el.schema = schema; el.computeLabel = f.computeLabel; el.computeHelper = f.computeHelper; el.addEventListener('value-changed', ev => { ev.stopPropagation(); this._emit(ev.detail.value); }); return el; };
     this._fa = wire('a', this._A); this._fb = wire('b', this._B);
+    if (this._hasColor) {
     this._sel.addEventListener('click', () => this._setOpen(!this._open));
     this._sel.addEventListener('keydown', ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); this._setOpen(!this._open); } else if (ev.key === 'Escape') this._setOpen(false); });
     this._menu.addEventListener('click', ev => { const it = ev.target.closest('.it'); if (it) this._pick(it.dataset.v); });
+    }
     this._ready = true; this._sync();
   }
   _sq(v) { return v === 'state' ? `<span class="sq ic"><ha-icon icon="mdi:palette"></ha-icon></span>` : `<span class="sq" style="background:${colorVar(v)}"></span>`; }
   _cur() { const v = this._cfg && this._cfg.color; return v && v !== 'default' && COLOR_LIST.includes(v) ? v : 'state'; }
-  _setOpen(o) { this._open = o; this._menu.classList.toggle('open', o); this._sel.classList.toggle('open', o); this._sel.setAttribute('aria-expanded', String(o)); }
+  _setOpen(o) { if (!this._menu) return; this._open = o; this._menu.classList.toggle('open', o); this._sel.classList.toggle('open', o); this._sel.setAttribute('aria-expanded', String(o)); }
   _pick(v) { this._setOpen(false); const c = { ...this._cfg }; if (v === 'state') delete c.color; else c.color = v; this._emit(c); }
   _emit(c) { const out = {}; Object.keys(c).forEach(k => { if (c[k] !== undefined) out[k] = c[k]; }); this._cfg = out; this._sync(); fire(this, 'config-changed', { config: out }); }
   _sync() {
     this._fa.data = this._cfg; this._fb.data = this._cfg;
+    if (!this._hasColor) return;
     const v = this._cur(); this.shadowRoot.querySelector('.val').innerHTML = `${this._sq(v)}<span>${colorLabel(v)}</span>`;
     this.shadowRoot.querySelectorAll('.it').forEach(i => i.classList.toggle('on', i.dataset.v === v));
   }
@@ -1245,6 +1353,7 @@ class PDEditor extends HTMLElement {
 
 /* ================= registration ================= */
 const CARDS = [
+  ['template', PDTemplate, 'Template', 'Templated icon, text, badge and card features, like the Mushroom Template card (replaces Mushroom Template)'],
   ['tile', PDTile, 'Tile', 'Compact entity tile with icon, state and a level slider (replaces Tile)'],
   ['button', PDButton, 'Button', 'Large tap target button (replaces Button)'],
   ['entity', PDEntity, 'Entity', 'Big single value (replaces Entity)'],
