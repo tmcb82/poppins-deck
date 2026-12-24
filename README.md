@@ -319,7 +319,8 @@ weather_data:
 ## Weather Radar Card
 
 Add the Weather Radar card from the visual card picker. Its default title
-matches the Weather Forecast card at 21 px, Poppins weight 600. The animated
+matches the Weather Forecast card at 21 px, Poppins weight 600. The radar
+icon is also 21 px and sits in a smaller 30 px tinted circle. The animated
 radar uses Pirate Weather's public radar feed and USGS National Map background
 tiles by default. This avoids dependence on OpenStreetMap's shared tile
 servers for the radar card. The browser needs internet access to both services;
@@ -345,9 +346,14 @@ OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
 - Refresh fetches the latest available radar frames without resetting
   the center, zoom or play/pause choice. The previous usable layers remain
   available during a failed refresh.
+- Tap the clock button directly left of Recenter to switch between observed
+  frames only and observed plus forecast frames. A highlighted clock indicates
+  that forecast frames are included. The mode survives automatic refreshes
+  without changing the saved Include forecast setting, which controls the
+  initial mode on dashboard reload.
 - Pan, pinch or zoom with the map controls, recenter, play/pause and scrub
   the timeline. Observed and forecast frames are distinguished.
-- Adjust map height from 160 to 900 px; the map also responds to dashboard
+- Default map height is 250 px (7 Sections rows). Adjust map height from 160 to 900 px; the map also responds to dashboard
   section sizing. Set an initial zoom, opacity, palette, snow/smoothing,
   lightning, storm arrows, legend, location marker and light/dark map theme
   using the native visual editor.
@@ -364,7 +370,7 @@ auto_refresh: true
 refresh_interval: 3
 include_forecast: true
 zoom: 8
-height: 320
+height: 250
 color_scheme: '7'
 basemap_provider: usgs
 ```
@@ -407,7 +413,7 @@ adapt to whatever size you choose:
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
-| Weather Radar | 12 × 9 (adjustable height) | 4 × 5 |
+| Weather Radar | 12 × 7 (adjustable height) | 4 × 5 |
 | Webpage | 12 × 6 | 3 × 2 |
 | Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
 | Grid | 12 × auto | 3 × 1 |
