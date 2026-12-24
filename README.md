@@ -320,9 +320,25 @@ weather_data:
 
 Add the Weather Radar card from the visual card picker. Its default title
 matches the Weather Forecast card at 21 px, Poppins weight 600. The animated
-radar uses Pirate Weather's public radar feed and OpenStreetMap base tiles.
-The browser needs internet access to both providers; coverage and update
-availability depend on the radar service.
+radar uses Pirate Weather's public radar feed and USGS National Map background
+tiles by default. This avoids dependence on OpenStreetMap's shared tile
+servers for the radar card. The browser needs internet access to both services;
+coverage and update availability depend on the providers. USGS map detail
+is primarily for the United States and its territories.
+
+The native **Background map provider** setting supports USGS National Map
+(default), OpenStreetMap (subject to its tile usage policy), Custom tile
+provider, or No background map. For Custom, enter an authorized HTTPS
+tile URL containing `{z}`, `{x}` and `{y}`, and the provider's required
+attribution. The card will not load an incomplete custom configuration.
+For example, a licensed CARTO or MapTiler template can be used with your
+own provider-issued credentials. Credentials in a dashboard are visible
+to dashboard users. No automatic retries or alternative OSM hostnames
+are used to circumvent provider blocks.
+
+Map services and data available from U.S. Geological Survey, National
+Geospatial Program. USGS: https://basemap.nationalmap.gov/arcgis/rest/services/USGSTopo/MapServer
+OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
 
 - Auto-refresh is enabled by default, every 3 minutes. The visual editor
   allows 1–10 minutes or disabling automatic refresh.
@@ -350,6 +366,7 @@ include_forecast: true
 zoom: 8
 height: 320
 color_scheme: '7'
+basemap_provider: usgs
 ```
 
 Radar feed documentation: https://docs.pirateweather.net/en/latest/API/radar/
