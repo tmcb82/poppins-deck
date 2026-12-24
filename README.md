@@ -348,9 +348,23 @@ OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
   available during a failed refresh.
 - Tap the clock button directly left of Recenter to switch between observed
   frames only and observed plus forecast frames. A highlighted clock indicates
-  that forecast frames are included. The mode survives automatic refreshes
-  without changing the saved Include forecast setting, which controls the
-  initial mode on dashboard reload.
+  that forecast frames are included. The button choice is remembered locally
+  in the browser across radar refreshes, configuration reapplication, layout
+  changes, card recreation and dashboard reloads. The saved Include forecast
+  setting remains the default; explicitly changing it resets the remembered
+  choice. Preferences are scoped to the dashboard path and card configuration
+  (excluding layout dimensions). Identically configured radar cards on the
+  same view share the same remembered preference; unique names distinguish
+  them. Preferences are not synchronized to other browsers or devices.
+  When browser storage is unavailable the choice is retained for the current
+  page session.
+- Tap the Weather Radar title or the fullscreen icon to the right of Recenter
+  to expand the same live radar to the entire dashboard viewport. The full
+  screen view retains the forecast selection, position, zoom, animation,
+  timeline, legend, attribution and automatic refresh. Tap the exit-fullscreen
+  icon or title again, or press Escape, to restore the dashboard card. This
+  uses the browser's native modal dialog (not operating-system fullscreen);
+  a modern browser with modal dialog support is required.
 - Pan, pinch or zoom with the map controls, recenter, play/pause and scrub
   the timeline. Observed and forecast frames are distinguished.
 - Default map height is 250 px (7 Sections rows). Adjust map height from 160 to 900 px; the map also responds to dashboard
