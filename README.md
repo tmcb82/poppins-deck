@@ -1,6 +1,6 @@
 # Poppins-Deck
 
-28 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+29 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -28,7 +28,7 @@ using the embedded Poppins font. No global theme styling is changed.
 
 ## Name field
 
-All 28 card editors have a native Home Assistant **Name** field. On Home Assistant
+All 29 card editors have a native Home Assistant **Name** field. On Home Assistant
 2026.4 or newer, cards with a single entity use the native entity-name selector,
 including custom text and entity, device, area and floor name components.
 Older Home Assistant versions and cards without a single entity use the native text
@@ -190,6 +190,7 @@ can still be set in the code editor with
 | Area | `poppins-deck-area-card` (`toggle_domains`, `alert_classes`, `navigation_path`) |
 | Plant status | `poppins-deck-plant-card` (also `sensors:` list for any soil/plant sensors) |
 | Map | `poppins-deck-map-card` (OpenStreetMap tiles; `dark_map`, `zoom`, `tile_url`) |
+| Weather Radar | `poppins-deck-radar-card` (Pirate Weather animated radar) |
 
 Not replaced: Conditional (works fine inside `poppins-deck-grid-card`), Energy cards, Badges
 (use `poppins-deck-heading-card` badges or `poppins-deck-glance-card`).
@@ -315,6 +316,44 @@ weather_data:
     color: amber
 ```
 
+## Weather Radar Card
+
+Add the Weather Radar card from the visual card picker. Its default title
+matches the Weather Forecast card at 21 px, Poppins weight 600. The animated
+radar uses Pirate Weather's public radar feed and OpenStreetMap base tiles.
+The browser needs internet access to both providers; coverage and update
+availability depend on the radar service.
+
+- Auto-refresh is enabled by default, every 3 minutes. The visual editor
+  allows 1–10 minutes or disabling automatic refresh.
+- Refresh fetches the latest available radar frames without resetting
+  the center, zoom or play/pause choice. The previous usable layers remain
+  available during a failed refresh.
+- Pan, pinch or zoom with the map controls, recenter, play/pause and scrub
+  the timeline. Observed and forecast frames are distinguished.
+- Adjust map height from 160 to 900 px; the map also responds to dashboard
+  section sizing. Set an initial zoom, opacity, palette, snow/smoothing,
+  lightning, storm arrows, legend, location marker and light/dark map theme
+  using the native visual editor.
+- Location defaults to Home Assistant's configured home coordinates. Select
+  a location entity or supply latitude and longitude to override it.
+- Familiar radar palettes have an approximate color legend; other palettes
+  display the palette name rather than an unverified intensity scale.
+
+```yaml
+type: custom:poppins-deck-radar-card
+name: Weather Radar
+autoplay: true
+auto_refresh: true
+refresh_interval: 3
+include_forecast: true
+zoom: 8
+height: 320
+color_scheme: '7'
+```
+
+Radar feed documentation: https://docs.pirateweather.net/en/latest/API/radar/
+
 ## Sections grid sizes
 
 Each card reports a default size to the sections layout (12 columns per section, rows
@@ -351,6 +390,7 @@ adapt to whatever size you choose:
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
+| Weather Radar | 12 × 9 (adjustable height) | 4 × 5 |
 | Webpage | 12 × 6 | 3 × 2 |
 | Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
 | Grid | 12 × auto | 3 × 1 |
