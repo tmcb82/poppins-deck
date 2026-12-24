@@ -1,6 +1,6 @@
-# Poppins Deck
+# Poppins-Deck
 
-29 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+28 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -12,67 +12,197 @@ condition, thermostat mode, theme accent).
    URL `/local/poppins-deck/poppins-deck.js`, type **JavaScript module**
 3. Hard-refresh the tablet (or clear the app cache in the HA companion app). Do the same after you replace the file with a newer copy, since browsers keep the old one cached
 
-HACS users: add the folder as a custom repository of type *Dashboard*.
+HACS users: publish the contents of this folder at the root of a public GitHub repository named `poppins-deck`. Add that repository URL in HACS as a custom repository of type *Dashboard*, then download Poppins-Deck. If your repository uses GitHub releases, create a new release from the optimized commit so HACS can offer the update. Clear the browser or companion app cache after updating.
+
+When migrating from an earlier differently named release, update the dashboard resource URL and replace the former custom-card prefix with `custom:poppins-deck-` in existing dashboard YAML, including nested cards.
 Requires a current HA release (2024.8+ recommended) and a browser from 2023 or newer.
+
+## Settings typography
+
+All visual card editors use Home Assistant's default typography (Roboto, Noto,
+sans-serif), including labels, inputs, dropdowns, switches, expandable sections,
+helpers and nested native selectors. The editor font is locally isolated from
+Poppins and inherited custom font variables; native code and long-form font
+roles retain their Home Assistant defaults. The dashboard card visuals continue
+using the embedded Poppins font. No global theme styling is changed.
+
+## Name field
+
+All 28 card editors have a native Home Assistant **Name** field. On Home Assistant
+2026.4 or newer, cards with a single entity use the native entity-name selector,
+including custom text and entity, device, area and floor name components.
+Older Home Assistant versions and cards without a single entity use the native text
+field. Leaving the field blank keeps the usual automatic name or untitled layout.
+
+Existing YAML is unchanged: cards that used `name` still use it, and cards
+that used `title` still store the Name setting as `title`. The optional Clock
+name is displayed above the time. The Template name supplies the default primary
+label; an explicitly configured `primary` template still takes precedence.
+
+## Tile — Keep State Color Always
+
+The Tile card has a native **Keep State Color Always** switch directly below
+**State color**.
+
+- **On (default):** a fixed selected color remains applied regardless of the
+  entity state, including the active tint, solid fill or outline chosen by Style.
+- **Off:** the selected color applies only to active states (on, open, detected,
+  etc.). Inactive states (off, closed, clear, etc.) return to the card's normal
+  inactive appearance.
+- **State (automatic):** leaving the color picker on State continues to follow
+  Home Assistant state coloring regardless of the switch.
+
+Existing fixed-color Tile configurations default to On. The switch can also
+be configured in YAML:
+
+```yaml
+type: custom:poppins-deck-tile-card
+entity: binary_sensor.front_door
+color: green
+keep_state_color_always: false
+```
+
+## Alarm modes
+
+The Alarm Card defaults to **Home** and **Away** selected in the native mode
+checkboxes. Night, Vacation and Custom are unchecked unless explicitly selected.
+Only modes supported by the alarm entity are displayed as arm buttons.
+Existing explicit `modes` lists, including an empty list, are preserved.
+
+## Gauge — colored segments
+
+Minimum and Maximum still set the gauge range, but the endpoint numbers are no
+longer displayed on the card. The current reading, unit and name remain visible. Both arc endpoints remain rounded when colored segments are enabled; interior color boundaries remain clean.
+
+Enable **Show Colored Segments** to reveal the native editable segment list.
+Each segment has a **Starting value** number field and **Color** picker.
+Add, edit or remove rows; the selected color continues until the next threshold.
+If no segments have been configured, the default is green at the minimum,
+amber at 50% of the range and red at 80% of the range. Existing `severity`
+lists are preserved, including when the display toggle is turned off and back on.
+The segments remain configurable in YAML using the existing `severity` key.
+
+## Heading — white pill background
+
+Enable the native **White Pill Background** switch directly below Name in the Heading Card visual settings to wrap the complete Heading card in a white,
+pill-shaped background with dark title and subtitle text. The heading icon
+uses the same State Color styling as other cards: the selected color for the
+symbol and a translucent circular background tinted by that color. With the
+white pill disabled the heading icon is solid black with a transparent
+background, regardless of State Color. The white pill setting is off by default
+and overrides the normal card background and corner radius only while enabled.
+A left-aligned heading without an icon gets an extra 10 px title and subtitle
+inset at regular scale whenever either the white pill or card background is enabled.
+Icon-bearing, transparent and centered headings are unchanged.
+
+The native **Badge Colors** toggle below Badges defaults to on, preserving the
+existing active-badge color behavior. Turn it off to display neutral badge icons
+and backgrounds in either heading layout. Badge labels, entity states and
+actions remain functional, and the main heading icon is unaffected. YAML:
+`badge_colors: false`.
+
+```yaml
+type: custom:poppins-deck-heading-card
+title: Living room
+icon: mdi:sofa
+white_pill: true
+```
+
+## Button — icon size and layout
+
+The Button uses the same standard icon size as the Light Card (44 px circle,
+24 px icon at regular scale). The native **Vertical layout** switch defaults to
+on, placing the name and state below the icon. Turn it off to place them
+beside the icon. YAML: `vertical: false` for the horizontal layout. Card size
+and grid-cell fitting continue to scale the content. Horizontal Buttons use the
+same 6 × 2 default and 4 × 2 minimum grid footprint as a Light Card without extra
+controls, with matching natural height and icon gap. The vertical Button remains
+4 × 3 by default. Explicit dashboard grid sizes may override these defaults.
+
+## Entity and Statistic — title font size
+
+The Entity and Statistic Cards have a native **Title Font Size (px)** setting from 8 to 32 px
+(in 0.5 px steps), defaulting to 12.5 px at regular scale. Set
+`title_font_size: 18` in YAML for example. Long titles are automatically
+truncated with an ellipsis and the full title is available on hover. The size
+applies only to the title, not the value, unit, icon or secondary text.
+
+## Entities — individual names, colors and icons
+
+In the Entities Card visual settings, select entities and open the **Entity Names**
+section directly below the Entities picker. Each entity has its own Name field,
+native State Color picker and native Icon picker;
+the name fields are labeled Entity Row 1, Entity Row 2, and so on, in entity list order (excluding sections and dividers). Duplicate entities have separate fields. On current
+Home Assistant versions (2026.4+), the native entity-name selector supports
+custom text and entity, device, area and floor name components. Older versions
+use a native text field. Clear a custom name to restore the entity's default label.
+
+Custom colors stay visible in all states, including passive sensors; select State
+to restore the card’s default color behavior. Clear an icon to restore the entity's
+default icon. Editing preserves row order, actions, control options, sections and
+dividers. Overrides are stored as `name`, `color` and `icon` in the existing
+`entities` list. The underlying entity itself is unchanged. Show Header Toggle
+is no longer in visual settings; existing `show_header_toggle` YAML is honored.
 
 ## Options every card shares
 
 | Option | What it does |
 | --- | --- |
-| `color` | The **State color** dropdown (color square beside each name). **State color is the default.** On most cards it colors only the icons, using Home Assistant's theme color for the entity's state (per item on cards that list several entities); the background fade and other accents keep the card's own color. On the Thermostat, Weather, Clock, Alarm and Light cards it colors the whole card with their own state colors (thermostat mode, weather condition, alarm state, the light's color). Or pick a fixed color for the whole card: `accent`, `amber`, `black`, `blue`, `blue-grey`, `brown`, `cyan`, `deep-orange`, `deep-purple`, `disabled`, `green`, `grey`, `indigo`, `light-blue`, `light-green`, `lime`, `orange`, `pink`, `primary`, `purple`, `red`, `teal`, `white`, `yellow` |
+| `color` | The native Home Assistant **State color** picker. **State color is the default.** On most cards it colors only the icons, using Home Assistant's theme color for the entity's state (per item on cards that list several entities); the background fade and other accents keep the card's own color. On the Thermostat, Weather, Clock, Alarm and Light cards it colors the whole card with their own state colors (thermostat mode, weather condition, alarm state, the light's color). Or pick a fixed color for the whole card: `accent`, `amber`, `black`, `blue`, `blue-grey`, `brown`, `cyan`, `deep-orange`, `deep-purple`, `disabled`, `green`, `grey`, `indigo`, `light-blue`, `light-green`, `lime`, `orange`, `pink`, `primary`, `purple`, `red`, `teal`, `white`, `yellow` |
 | `variant` | `soft` (default tint), `solid` (filled when active) or `outline` (cards with an on/off state) |
 | `size` | `compact`, `regular` (default) or `large`. In an auto-height layout it scales type and touch targets. In a fixed grid cell the scale-to-fit cards fill about 82% / 92% / 100% of the cell |
 | `radius` | Corner radius in px (default 24) |
 | `tap_action` / `hold_action` / `double_tap_action` | Standard HA actions. Default: toggle for switchable things, more-info otherwise; hold opens more-info |
 
-The editor shows all of these under *Appearance* and *Actions*. Per-row names and icons
-in list cards (`entities`, `glance`, `picture`) are set in the code editor with
+The editor shows all of these under *Appearance* and *Actions*. Per-row icons and other row-specific settings, and names in Glance/Picture cards,
+can still be set in the code editor with
 `- entity: light.x` / `name:` / `icon:`.
 
 ## Which card replaces which
 
-| Home Assistant card | Poppins Deck card |
+| Home Assistant card | Poppins-Deck card |
 | --- | --- |
-| Mushroom Template card | `pd-template-card` (all Mushroom Template options, drawn like the Tile card, see below) |
-| Tile | `pd-tile-card` (adds a brightness / position / volume slider) |
-| Button | `pd-button-card` |
-| Entity | `pd-entity-card` |
-| Sensor | `pd-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
-| Gauge | `pd-gauge-card` (`min`, `max`, `severity` thresholds with colors, `show_segments`) |
-| Glance | `pd-glance-card` (`columns`) |
-| Entities | `pd-entities-card` (`show_header_toggle`, `max_height`, section/divider rows) |
-| Entity filter | `pd-filter-card` (`domain` or `entities`, `state_filter`, `invert`) |
-| Heading | `pd-heading-card` (`badges`) |
-| Grid, Horizontal stack, Vertical stack | `pd-grid-card` (`mode: grid / vertical / horizontal`, `columns`, `gap`, `cards`) |
-| Light | `pd-light-card` (`colors` swatch list) |
-| Thermostat | `pd-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 5 rows with the mode buttons shown, 3 rows with neither mode buttons nor presets (4 with presets only, 6 with both) and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
-| Humidifier | `pd-humidifier-card` |
-| Media control | `pd-media-card` |
-| Alarm panel | `pd-alarm-card` (`modes`). When the panel needs a code, Arm and Disarm open the card's own popup: a ten-key pad for numeric codes, and the tablet keyboard never opens by itself (a text code gets a field you tap to type in) |
-| Weather forecast | `pd-weather-card` (`forecast_type`, `forecast_count`) |
-| Clock | `pd-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
-| History graph, Statistics graph | `pd-history-card` |
-| Statistic | `pd-statistic-card` (`stat_type`, `period`) |
-| Calendar | `pd-calendar-card` (agenda) |
-| To-do list, Shopping list | `pd-todo-card` |
-| Logbook | `pd-logbook-card` |
-| Markdown | `pd-markdown-card` (templates supported) |
-| Webpage / Iframe | `pd-webpage-card` |
-| Picture, Picture entity, Picture glance, Picture elements | `pd-picture-card` (`image`, `entity`, `entities`, `elements` with `x`/`y` %) |
-| Area | `pd-area-card` (`toggle_domains`, `alert_classes`, `navigation_path`) |
-| Plant status | `pd-plant-card` (also `sensors:` list for any soil/plant sensors) |
-| Map | `pd-map-card` (OpenStreetMap tiles; `dark_map`, `zoom`, `tile_url`) |
+| Mushroom Template card | `poppins-deck-template-card` (all Mushroom Template options, drawn like the Tile card, see below) |
+| Tile | `poppins-deck-tile-card` (adds a brightness / position / volume slider) |
+| Button | `poppins-deck-button-card` |
+| Entity | `poppins-deck-entity-card` |
+| Sensor | `poppins-deck-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
+| Gauge | `poppins-deck-gauge-card` (`min`, `max`, `severity` thresholds with colors, `show_segments`) |
+| Glance | `poppins-deck-glance-card` (`columns`) |
+| Entities | `poppins-deck-entities-card` (`show_header_toggle`, `max_height`, section/divider rows) |
+| Heading | `poppins-deck-heading-card` (`badges`) |
+| Grid, Horizontal stack, Vertical stack | `poppins-deck-grid-card` (`mode: grid / vertical / horizontal`, `columns`, `gap`, `cards`) |
+| Light | `poppins-deck-light-card` (`colors` swatch list) |
+| Thermostat | `poppins-deck-thermostat-card` (`step`, `show_modes`, `show_presets`). Defaults to 12 columns × 5 rows with the mode buttons shown, 3 rows with neither mode buttons nor presets (4 with presets only, 6 with both) and scales its content to fill whatever grid size you give it (with `show_modes: false` the target temperature grows to use the space; use the HA more-info dialog or the `off` mode to power it down). Color follows the selected mode: heat orange, cool blue, heat/cool orange-to-blue, auto green, dry amber, fan teal, off grey |
+| Humidifier | `poppins-deck-humidifier-card` |
+| Media control | `poppins-deck-media-card` |
+| Alarm panel | `poppins-deck-alarm-card` (`modes`). When the panel needs a code, Arm and Disarm open the card's own popup: a ten-key pad for numeric codes, and the tablet keyboard never opens by itself (a text code gets a field you tap to type in) |
+| Weather forecast | `poppins-deck-weather-card` (`forecast_type`, `forecast_count`, `weather_data`) |
+| Clock | `poppins-deck-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
+| History graph, Statistics graph | `poppins-deck-history-card` |
+| Statistic | `poppins-deck-statistic-card` (`stat_type`, `period`) |
+| Calendar | `poppins-deck-calendar-card` (agenda) |
+| To-do list, Shopping list | `poppins-deck-todo-card` |
+| Logbook | `poppins-deck-logbook-card` |
+| Markdown | `poppins-deck-markdown-card` (templates supported) |
+| Webpage / Iframe | `poppins-deck-webpage-card` |
+| Picture, Picture entity, Picture glance, Picture elements | `poppins-deck-picture-card` (`image`, `entity`, `entities`, `elements` with `x`/`y` %) |
+| Area | `poppins-deck-area-card` (`toggle_domains`, `alert_classes`, `navigation_path`) |
+| Plant status | `poppins-deck-plant-card` (also `sensors:` list for any soil/plant sensors) |
+| Map | `poppins-deck-map-card` (OpenStreetMap tiles; `dark_map`, `zoom`, `tile_url`) |
 
-Not replaced: Conditional (works fine inside `pd-grid-card`), Energy cards, Badges
-(use `pd-heading-card` badges or `pd-glance-card`).
+Not replaced: Conditional (works fine inside `poppins-deck-grid-card`), Energy cards, Badges
+(use `poppins-deck-heading-card` badges or `poppins-deck-glance-card`).
 
-## Template card (`pd-template-card`)
+## Template card (`poppins-deck-template-card`)
+
+The Template card uses a native text input for color so that Jinja expressions remain supported.
 
 Every option of the Mushroom Template card, with the look of the Tile card. Text, icon, color, picture and badge
 fields are Home Assistant templates, rendered by Home Assistant itself.
 
 ```yaml
-type: custom:pd-template-card
+type: custom:poppins-deck-template-card
 entity: sensor.living_room_temperature
 primary: "{{ state_attr(entity, 'friendly_name') }}"
 secondary: "{{ states(entity) }} °C"
@@ -101,6 +231,90 @@ badge_color: orange
 
 Templates can use `entity`, `area`, `user` and `config`. Actions also support `fire-dom-event`.
 
+## Weather Forecast Card
+
+The Weather Forecast Card uses Poppins, larger medium-weight current temperature,
+semibold metric values, rounded pastel weather tiles, and an adaptive forecast
+strip. It grows vertically with the number of tiles and adapts from four metric
+columns on wide cards to fewer columns on narrow cards. The default forecast is five
+days; the editor supports daily, hourly, and twice-daily forecasts (0–8 items,
+depending on the weather provider).
+
+Forecast periods automatically display the available nonzero precipitation
+probability beneath the high/low temperatures (or below the temperature in an
+hourly forecast). The percentage and matching rain, snow or mixed icon use
+small blue Poppins styling, with a solid-filled 12 px icon centered vertically against the percentage. A generic precipitation droplet is used when
+the provider does not identify the precipitation type. If separate rain and
+snow probabilities are supplied, both can be shown. Missing, invalid and
+zero-percent chances are hidden. Existing text and icon sizes are unchanged.
+
+In the visual editor, **Custom Weather Data** contains both built-in weather
+measurements and custom sensor/attribute items in one list. Previously displayed
+built-in measurements start enabled and additional weather attributes are offered
+disabled. Toggle **Include in card** on or off for each item without losing its
+settings. Expand **Customize** to change the entity, attribute, name, icon, native
+State Color, unit and decimal precision. Choose a source entity or leave it blank
+for the main weather entity, and choose an attribute or leave it blank for the
+entity state. The arrow buttons reorder any item, including built-in
+measurements, and Remove deletes it permanently. Add weather item allows any
+additional sensor or weather attribute.
+
+**Show Feels Like Temperature** (enabled by default) displays smaller text beneath
+the current condition. The optional **Feels Like Entity** selector accepts a
+temperature sensor or weather entity. Leave it blank to automatically detect the
+main weather entity's `apparent_temperature`, `feels_like_temperature` or `feels_like`
+attribute. A selected sensor takes precedence and updates as its state changes.
+If its value is unavailable or nonnumeric, the line is hidden. A different source
+temperature unit is shown explicitly rather than silently converting it.
+Disabling the toggle retains the selected entity. **Show name** independently
+controls the main current-weather heading. Missing metric values display an em dash;
+unavailable provider data is not invented. Custom unit labels do not convert measurements.
+Timestamp values are displayed in the Home Assistant time zone.
+
+Existing configurations using `show_details` and `weather_data` preserve their
+previous visible tiles until the list is first edited. Editing the list saves its
+explicit contents with `weather_data_mode: manual`; `enabled: false` hides an item.
+In manual mode the list is authoritative and removed attributes are not
+automatically reinserted. Newly available provider attributes can be added from
+the attribute picker. A manual empty list displays no metric tiles.
+
+Example:
+
+```yaml
+type: custom:poppins-deck-weather-card
+entity: weather.home
+name: Weather
+forecast_type: daily
+forecast_count: 5
+show_feels_like: true
+# Optional: omit to detect the main weather entity attribute automatically.
+feels_like_entity: sensor.apparent_temperature
+weather_data_mode: manual
+weather_data:
+  - attribute: humidity
+    name: Humidity
+    icon: mdi:water-percent
+    color: "#2196f3"
+    decimals: 0
+    enabled: true
+  - attribute: pressure
+    enabled: false
+  - entity: sensor.outdoor_wind_gust
+    name: Gusts
+    icon: mdi:weather-windy
+    color: "#4caf50"
+    decimals: 1
+  - entity: sensor.uv_index
+    name: UV index
+    icon: mdi:weather-sunny
+    color: amber
+  - entity: sun.sun
+    attribute: next_rising
+    name: Next sunrise
+    icon: mdi:weather-sunset-up
+    color: amber
+```
+
 ## Sections grid sizes
 
 Each card reports a default size to the sections layout (12 columns per section, rows
@@ -108,9 +322,9 @@ of 56 px) and can be resized in the dashboard editor down to the minimum shown. 
 adapt to whatever size you choose:
 
 * **Scale to fit** (tile, button, entity, sensor, gauge, glance, light, thermostat,
-  humidifier, media, alarm, weather, clock): text, buttons and spacing scale up or down
+  humidifier, media, alarm, clock): text, buttons and spacing scale up or down
   to fill the cell. Scaling is limited so touch targets stay usable.
-* **Fill and scroll** (entities, filter, calendar, to-do, logbook, markdown, plant):
+* **Fill and scroll** (entities, calendar, to-do, logbook, markdown, plant):
   the list grows to the cell and scrolls inside it when there is more content.
   Height `auto` (the default) shows everything.
 * **Fill** (history, map, picture, webpage, area): the chart, map or image stretches to
@@ -120,7 +334,7 @@ adapt to whatever size you choose:
 | --- | --- | --- |
 | Tile | 6 × 2 (3 with a slider) | 4 × 1 |
 | Template | 6 × 2 (3 vertical or with bottom features) | 3 × 1 |
-| Button | 4 × 3 | 3 × 2 |
+| Button | 4 × 3 vertical / 6 × 2 horizontal | 3 × 2 vertical / 4 × 2 horizontal |
 | Entity, Statistic | 6 × 2 | 3 × 2 |
 | Sensor | 6 × 3 | 3 × 2 |
 | Gauge | 6 × 3 | 3 × 2 |
@@ -131,27 +345,27 @@ adapt to whatever size you choose:
 | Humidifier | 6 × 4 | 4 × 3 |
 | Media | 6 × 5 | 4 × 3 |
 | Alarm | 12 × 3 | 4 × 2 |
-| Weather | 12 × 4 (2 without forecast) | 6 × 2 |
+| Weather | 12 × auto | 4 × 2 |
 | Clock | 12 × 2 | 4 × 1 |
 | History | 12 × 4 | 6 × 3 |
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
 | Webpage | 12 × 6 | 3 × 2 |
-| Entities, Filter, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
+| Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
 | Grid | 12 × auto | 3 × 1 |
 
 ## Examples
 
 ```yaml
-type: custom:pd-light-card
+type: custom:poppins-deck-light-card
 entity: light.kitchen
 colors: ["#ff5252", "#ffeb3b", "#2196f3", "#ffffff"]
 size: large
 ```
 
 ```yaml
-type: custom:pd-gauge-card
+type: custom:poppins-deck-gauge-card
 entity: sensor.cpu_temperature
 min: 20
 max: 100
@@ -163,7 +377,7 @@ severity:
 ```
 
 ```yaml
-type: custom:pd-picture-card
+type: custom:poppins-deck-picture-card
 entity: camera.front_door
 entities: [lock.front_door, binary_sensor.front_door]
 ```
@@ -172,6 +386,6 @@ entities: [lock.front_door, binary_sensor.front_door]
 
 - Sizes: cards are tuned for roughly 800 to 1280 px wide screens. If something feels
   small or large on your tablet, set `size: large` or `size: compact` per card.
-- `pd-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
+- `poppins-deck-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
   Point `tile_url` at your own tile server to stay local.
 - Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.
