@@ -82,30 +82,27 @@ amber at 50% of the range and red at 80% of the range. Existing `severity`
 lists are preserved, including when the display toggle is turned off and back on.
 The segments remain configurable in YAML using the existing `severity` key.
 
-## Heading — white pill background
+## Heading — background and badges
 
-Enable the native **White Pill Background** switch directly below Name in the Heading Card visual settings to wrap the complete Heading card in a white,
-pill-shaped background with dark title text. The heading icon
-uses the same State Color styling as other cards: the selected color for the
-symbol and a translucent circular background tinted by that color. With the
-white pill disabled the heading icon is solid black with a transparent
-background, regardless of State Color. The white pill setting is off by default
-and overrides the normal card background and corner radius only while enabled.
-A left-aligned heading without an icon gets an extra 10 px title
-inset at regular scale whenever either the white pill or card background is enabled.
-Icon-bearing, transparent and centered headings keep their original horizontal spacing. The Heading Card has no subtitle option or vertical padding. Existing subtitle values are ignored and removed on the next visual-editor save.
+The native **Show card background** setting enables the normal card background,
+or leaves the heading transparent when turned off (default). The heading icon
+is solid black with a transparent background, regardless of State Color.
+A left-aligned heading without an icon gets an extra 10 px title inset at
+regular scale when the card background is enabled. Icon-bearing, transparent
+and centered headings retain their original horizontal spacing. The Heading Card
+has no subtitle option or vertical padding. The visible heading fits its content, with no forced full-height card, a vertically compact transparent icon wrapper and 2 px badge padding per side at regular scale. Home Assistant Sections still reserves its minimum one-row grid cell. Existing subtitle values are ignored
+and removed on the next visual-editor save.
 
 The native **Badge Colors** toggle below Badges defaults to on, preserving the
 existing active-badge color behavior. Turn it off to display neutral badge icons
-and backgrounds in either heading layout. Badge labels, entity states and
-actions remain functional, and the main heading icon is unaffected. YAML:
-`badge_colors: false`.
+and backgrounds. Badge labels, entity states and actions remain functional, and
+the main heading icon is unaffected. YAML: `badge_colors: false`.
 
 ```yaml
 type: custom:poppins-deck-heading-card
 title: Living room
 icon: mdi:sofa
-white_pill: true
+card: true
 ```
 
 ## Button — icon size and layout
