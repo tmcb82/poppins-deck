@@ -573,3 +573,5 @@ entities: [lock.front_door, binary_sensor.front_door]
 - `poppins-deck-map-card` loads tiles from tile.openstreetmap.org, so the tablet needs internet.
   Point `tile_url` at your own tile server to stay local.
 - Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.
+
+Gas Price editor: graph history and price comparison hours support typing, pasting, and arrow controls (whole numbers from 1 to 720). Incomplete input is retained while editing; invalid values revert to the last valid value on leaving the field.
