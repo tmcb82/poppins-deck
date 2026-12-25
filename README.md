@@ -85,15 +85,15 @@ The segments remain configurable in YAML using the existing `severity` key.
 ## Heading — white pill background
 
 Enable the native **White Pill Background** switch directly below Name in the Heading Card visual settings to wrap the complete Heading card in a white,
-pill-shaped background with dark title and subtitle text. The heading icon
+pill-shaped background with dark title text. The heading icon
 uses the same State Color styling as other cards: the selected color for the
 symbol and a translucent circular background tinted by that color. With the
 white pill disabled the heading icon is solid black with a transparent
 background, regardless of State Color. The white pill setting is off by default
 and overrides the normal card background and corner radius only while enabled.
-A left-aligned heading without an icon gets an extra 10 px title and subtitle
+A left-aligned heading without an icon gets an extra 10 px title
 inset at regular scale whenever either the white pill or card background is enabled.
-Icon-bearing, transparent and centered headings are unchanged.
+Icon-bearing, transparent and centered headings keep their original horizontal spacing. The Heading Card has no subtitle option or vertical padding. Existing subtitle values are ignored and removed on the next visual-editor save.
 
 The native **Badge Colors** toggle below Badges defaults to on, preserving the
 existing active-badge color behavior. Turn it off to display neutral badge icons
