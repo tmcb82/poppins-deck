@@ -90,7 +90,7 @@ is solid black with a transparent background, regardless of State Color.
 A left-aligned heading without an icon gets an extra 10 px title inset at
 regular scale when the card background is enabled. Icon-bearing, transparent
 and centered headings retain their original horizontal spacing. The Heading Card
-has no subtitle option or vertical padding. The visible heading fits its content, with no forced full-height card, a vertically compact transparent icon wrapper and 2 px badge padding per side at regular scale. Home Assistant Sections still reserves its minimum one-row grid cell. Existing subtitle values are ignored
+uses a 22 px Poppins Medium title at regular scale and has no subtitle option or vertical padding. The visible heading fits its content, with no forced full-height card, a vertically compact transparent icon wrapper and 2 px badge padding per side at regular scale. Home Assistant Sections still reserves its minimum one-row grid cell. Existing subtitle values are ignored
 and removed on the next visual-editor save.
 
 The native **Badge Colors** toggle below Badges defaults to on, preserving the
