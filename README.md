@@ -365,8 +365,8 @@ OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
 - Tap the Weather Radar title or the fullscreen icon to the right of Recenter
   to expand the same live radar to the entire dashboard viewport. The full
   screen view retains the forecast selection, position, zoom, animation,
-  timeline, legend, attribution and automatic refresh. Tap the exit-fullscreen
-  icon or title again, or press Escape, to restore the dashboard card. This
+  timeline, legend, attribution and automatic refresh. Tap the circular light-red X
+  close icon or title again, or press Escape, to restore the dashboard card. This
   uses the browser's native modal dialog (not operating-system fullscreen);
   a modern browser with modal dialog support is required.
 - Pan, pinch or zoom with the map controls, recenter, play/pause and scrub
