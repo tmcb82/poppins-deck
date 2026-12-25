@@ -329,7 +329,7 @@ is displayed; cash, deal, other fuel grades and EV data are not included.
   with white for the price panel and darkened for its graph line; price text stays
   dark and trend indicators use green/red/neutral.
 - The station name, address, price and confirmation time are obtained from the
-  integration. Street and city/state/postal code appear on separate address lines when those details are available. The optional Name field replaces the station name, not a heading.
+  integration. Street and city/state/postal code appear on separate address lines when those details are available. US ZIP codes display the first five digits only. The optional Name field replaces the station name, not a heading.
 - The logo uses the station picture or logo URL supplied by the integration's
   attributes or a related logo/image sensor. If no usable logo is exposed, or the
   image cannot load, a neutral fuel icon is displayed. An optional **Station logo
@@ -341,7 +341,7 @@ is displayed; cash, deal, other fuel grades and EV data are not included.
 - Optional sensor overrides support explicitly selecting the Regular Gas and
   Last Updated entities. Use the native tap/hold/double-tap action selectors.
   The price panel opens more-info for the Regular gas sensor by default.
-- The card does not poll GasBuddy directly or install the integration.
+- If the GasBuddy integration is not loaded or registered, the card displays a message to install and configure it first. If GasBuddy is available but no station is selected, the card prompts for a station instead. The card does not poll GasBuddy directly or install the integration.
 
 Example (normally configured through the visual editor):
 
