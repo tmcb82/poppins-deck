@@ -130,7 +130,7 @@ the History Graph and single-value Statistic cards. It retains all native
 options, data sources, interactions, energy-date selection and line, stacked
 line, bar and stacked bar graphs. The native editor uses Home Assistant fonts;
 the graph uses embedded Poppins, a 17 px medium title, 24 px white card corners,
-a soft default graph palette and subtle axis styling. Native Sections sizing
+a soft default graph palette and subtle axis styling. Hovering or tapping a graph shows a compact white tooltip containing only the selected numeric value(s) with available units and a smaller timestamp in the Home Assistant locale/time format. Entity and statistical method names are omitted from the tooltip; native legends and other graph interactions are preserved. Native Sections sizing
 is retained with a minimum width no greater than six columns to allow two
 charts side by side on a 12-column section.
 
