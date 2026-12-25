@@ -82,28 +82,31 @@ amber at 50% of the range and red at 80% of the range. Existing `severity`
 lists are preserved, including when the display toggle is turned off and back on.
 The segments remain configurable in YAML using the existing `severity` key.
 
-## Heading — background and badges
+## Heading — native Home Assistant card with Poppins
 
-The native **Show card background** setting enables the normal card background,
-or leaves the heading transparent when turned off (default). The heading icon
-is solid black with a transparent background, regardless of State Color.
-A left-aligned heading without an icon gets an extra 10 px title inset at
-regular scale when the card background is enabled. Icon-bearing, transparent
-and centered headings retain their original horizontal spacing. The Heading Card
-uses a 22 px Poppins Medium title at regular scale and has no subtitle option or vertical padding. The visible heading fits its content, with no forced full-height card, a vertically compact transparent icon wrapper and 2 px badge padding per side at regular scale. Home Assistant Sections still reserves its minimum one-row grid cell. Existing subtitle values are ignored
-and removed on the next visual-editor save.
+The card uses Home Assistant's actual Heading card and native visual editor.
+It follows Home Assistant's title and subtitle styles, theme colors, sizing,
+navigation, badge configuration and actions. Only the display font is Poppins;
+the settings use the native Home Assistant editor's own typography.
 
-The native **Badge Colors** toggle below Badges defaults to on, preserving the
-existing active-badge color behavior. Turn it off to display neutral badge icons
-and backgrounds. Badge labels, entity states and actions remain functional, and
-the main heading icon is unaffected. YAML: `badge_colors: false`.
+The recommended configuration uses the native keys:
 
 ```yaml
 type: custom:poppins-deck-heading-card
-title: Living room
+heading: Living room
+heading_style: title
 icon: mdi:sofa
-card: true
+badges:
+  - type: entity
+    entity: sensor.living_room_temperature
+    show_state: true
 ```
+
+Existing Poppins-Deck `title` values and legacy entity badges are migrated
+automatically. Previous custom-only background, alignment, radius, size,
+color and badge-color controls are replaced by native Heading options.
+The native subtitle style is available (not a separate second line).
+See https://www.home-assistant.io/dashboards/heading/ for the full native options.
 
 ## Button — icon size and layout
 
@@ -472,7 +475,7 @@ adapt to whatever size you choose:
 | Sensor | 6 × 3 | 3 × 2 |
 | Gauge | 6 × 3 | 3 × 2 |
 | Glance | 12 × 2 (3 with a title) | 4 × 1 |
-| Heading | 12 × 1 | 3 × 1 |
+| Heading | Full section width × auto | 3 columns, content height |
 | Light | 6 × 2 to 4, by features | 4 × 2 |
 | Thermostat | 12 × 5 (3 without mode buttons or presets) | 3 × 2 |
 | Humidifier | 6 × 4 | 4 × 3 |
