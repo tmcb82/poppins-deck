@@ -371,6 +371,17 @@ OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
   a modern browser with modal dialog support is required.
 - Pan, pinch or zoom with the map controls, recenter, play/pause and scrub
   the timeline. Observed and forecast frames are distinguished.
+- Map navigation is coalesced: while panning or rapidly zooming, the current
+  map is transformed for a responsive preview and tiles redraw after a short
+  125 ms idle period. Offscreen tile work is cancelled, overlapping loaded
+  basemap tiles are reused, and small movements within the same tile grid
+  retain radar frames. Tile loading is capped at 12 concurrent image requests
+  per card, with a 10-second per-image timeout. The decoded radar frame cache
+  shrinks for larger viewports; noncached frames load on demand, so initial
+  playback may be slower on very large screens or slow connections. Extremely
+  large viewports use a lower tile zoom and scale both the map and radar
+  together, reducing image memory without changing geographic alignment.
+  Closing or removing the card releases obsolete image work and timers.
 - Default map height is 250 px (7 Sections rows). Adjust map height from 160 to 900 px; the map also responds to dashboard
   section sizing. Set an initial zoom, opacity, palette, snow/smoothing,
   lightning, storm arrows, legend, location marker and light/dark map theme
