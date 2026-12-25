@@ -86,8 +86,13 @@ The segments remain configurable in YAML using the existing `severity` key.
 
 The card uses Home Assistant's actual Heading card and native visual editor.
 It follows Home Assistant's title and subtitle styles, theme colors, sizing,
-navigation, badge configuration and actions. Only the display font is Poppins;
+navigation, badge configuration and actions. The display font is Poppins;
 the settings use the native Home Assistant editor's own typography.
+
+**Show White Background** adds a white pill behind the full heading and badges,
+with dark title/subtitle text and compact padding for contrast. This optional
+setting defaults to off, leaving the native transparent appearance in place.
+YAML: `show_white_background: true`.
 
 The recommended configuration uses the native keys:
 
@@ -103,7 +108,7 @@ badges:
 ```
 
 Existing Poppins-Deck `title` values and legacy entity badges are migrated
-automatically. Previous custom-only background, alignment, radius, size,
+automatically. Previous custom-only card background, alignment, radius, size,
 color and badge-color controls are replaced by native Heading options.
 The native subtitle style is available (not a separate second line).
 See https://www.home-assistant.io/dashboards/heading/ for the full native options.
