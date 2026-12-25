@@ -352,10 +352,14 @@ OpenStreetMap tile policy: https://operations.osmfoundation.org/policies/tiles/
   in the browser across radar refreshes, configuration reapplication, layout
   changes, card recreation and dashboard reloads. The saved Include forecast
   setting remains the default; explicitly changing it resets the remembered
-  choice. Preferences are scoped to the dashboard path and card configuration
-  (excluding layout dimensions). Identically configured radar cards on the
-  same view share the same remembered preference; unique names distinguish
-  them. Preferences are not synchronized to other browsers or devices.
+  choice. The dashboard card and fullscreen view share one remembered mode;
+  switching either button updates the other view. The preference uses the
+  dashboard path, configured card name and radar location (or the card's
+  explicit ID, if present), not the zoom, styling, map source or dimensions.
+  Previous-version preferences are migrated when available for the same
+  configuration. Cards with the same name and radar location on the same
+  view share their preference; unique names distinguish them. Preferences
+  are not synchronized to other browsers or devices.
   When browser storage is unavailable the choice is retained for the current
   page session.
 - Tap the Weather Radar title or the fullscreen icon to the right of Recenter
