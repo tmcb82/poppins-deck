@@ -123,6 +123,35 @@ color and badge-color controls are replaced by native Heading options.
 The native subtitle style is available (not a separate second line).
 See https://www.home-assistant.io/dashboards/heading/ for the full native options.
 
+## Statistics graph
+
+A dedicated card wraps Home Assistant's native Statistics Graph, separate from
+the History Graph and single-value Statistic cards. It retains all native
+options, data sources, interactions, energy-date selection and line, stacked
+line, bar and stacked bar graphs. The native editor uses Home Assistant fonts;
+the graph uses embedded Poppins, a 17 px medium title, 24 px white card corners,
+a soft default graph palette and subtle axis styling. Native Sections sizing
+is retained with a minimum width no greater than six columns to allow two
+charts side by side on a 12-column section.
+
+```yaml
+type: custom:poppins-deck-statistics-graph-card
+title: Temperature history
+entities:
+  - entity: sensor.living_room_temperature
+    name: Living room
+  - entity: sensor.outside_temperature
+    name: Outside
+days_to_show: 7
+period: day
+chart_type: line
+stat_types:
+  - mean
+```
+
+Replace example IDs with your own statistics-capable sensors. For all native
+configuration options, see https://www.home-assistant.io/dashboards/statistics-graph/
+
 ## Button — icon size and layout
 
 The Button uses the same standard icon size as the Light Card (44 px circle,
@@ -194,7 +223,8 @@ can still be set in the code editor with
 | Alarm panel | `poppins-deck-alarm-card` (`modes`). When the panel needs a code, Arm and Disarm open the card's own popup: a ten-key pad for numeric codes, and the tablet keyboard never opens by itself (a text code gets a field you tap to type in) |
 | Weather forecast | `poppins-deck-weather-card` (`forecast_type`, `forecast_count`, `weather_data`) |
 | Clock | `poppins-deck-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
-| History graph, Statistics graph | `poppins-deck-history-card` |
+| History graph | `poppins-deck-history-card` |
+| Statistics graph | `poppins-deck-statistics-graph-card` (native visual editor, long-term statistics) |
 | Statistic | `poppins-deck-statistic-card` (`stat_type`, `period`) |
 | Calendar | `poppins-deck-calendar-card` (agenda) |
 | To-do list, Shopping list | `poppins-deck-todo-card` |
@@ -499,6 +529,7 @@ adapt to whatever size you choose:
 | Weather | 12 × auto | 4 × 2 |
 | Clock | 12 × 2 | 4 × 1 |
 | History | 12 × 4 | 6 × 3 |
+| Statistics graph | Native grid defaults | Up to 6 columns minimum, native minimum height |
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
