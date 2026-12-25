@@ -94,12 +94,14 @@ with dark title/subtitle text and compact padding for contrast. This optional
 setting defaults to off, leaving the native transparent appearance in place.
 YAML: `show_white_background: true`.
 
-**Show Shadow** adds a crisp, slightly offset white shadow to the black heading,
-its icon and the navigation chevron. It and Show White Background are mutually
-exclusive: turning either on automatically turns the other off. Both default
-to off. YAML: `show_shadow: true`; if both are true in YAML, Show Shadow wins.
+**Bold Text** uses Poppins SemiBold (600) for the heading title without
+changing font size, icon size or layout. No white text or icon shadows remain.
+It and Show White Background are mutually exclusive: turning either on turns
+the other off. Both default to off. YAML: `bold_text: true`; if both are true in
+YAML, Bold Text wins. Legacy `show_shadow: true` is migrated to Bold Text unless
+an explicit `bold_text` value is configured.
 Each native heading badge has its own compact white pill and retains its native
-icon color and actions regardless of shadow mode. The navigation chevron sits
+icon color and actions regardless of bold mode. The navigation chevron sits
 closer to the text and stays stationary when hovered.
 
 The recommended configuration uses the native keys:
