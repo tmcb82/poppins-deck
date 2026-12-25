@@ -322,14 +322,14 @@ weather_data:
 Requires the [GasBuddy integration](https://github.com/firstof9/ha-gasbuddy) and a
 station with a standard Regular Gas price sensor. In the dashboard card picker,
 select **Poppins-Deck · Gas Price**, then select the GasBuddy station. The default
-Sections footprint is 12 columns × 3 rows. Only the regular standard/credit price
+Sections footprint is 12 columns × 2 rows. Only the regular standard/credit price
 is displayed; cash, deal, other fuel grades and EV data are not included.
 
-- **Price Color** is a single native RGB color picker. The selected color is mixed
+- **Price Color** is the standard Home Assistant color picker (blue by default). The selected color is mixed
   with white for the price panel and darkened for its graph line; price text stays
   dark and trend indicators use green/red/neutral.
 - The station name, address, price and confirmation time are obtained from the
-  integration. The optional Name field replaces the station name, not a heading.
+  integration. Street and city/state/postal code appear on separate address lines when those details are available. The optional Name field replaces the station name, not a heading.
 - The logo uses the station picture or logo URL supplied by the integration's
   attributes or a related logo/image sensor. If no usable logo is exposed, or the
   image cannot load, a neutral fuel icon is displayed. An optional **Station logo
@@ -348,7 +348,7 @@ Example (normally configured through the visual editor):
 ```yaml
 type: custom:poppins-deck-gas-price-card
 device_id: YOUR_GASBUDDY_DEVICE_ID
-price_color: [33, 150, 243]
+price_color: blue
 show_trend: true
 trend_hours: 168
 show_trend_indicator: true
@@ -487,7 +487,7 @@ adapt to whatever size you choose:
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
-| Gas Price | 12 × 3 | 6 × 2 |
+| Gas Price | 12 × 2 | 6 × 2 |
 | Weather Radar | 12 × 7 (adjustable height) | 4 × 5 |
 | Webpage | 12 × 6 | 3 × 2 |
 | Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
