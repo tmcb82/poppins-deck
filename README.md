@@ -1,6 +1,6 @@
 # Poppins-Deck
 
-29 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+30 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -28,7 +28,7 @@ using the embedded Poppins font. No global theme styling is changed.
 
 ## Name field
 
-All 29 card editors have a native Home Assistant **Name** field. On Home Assistant
+All 30 card editors have a native Home Assistant **Name** field. On Home Assistant
 2026.4 or newer, cards with a single entity use the native entity-name selector,
 including custom text and entity, device, area and floor name components.
 Older Home Assistant versions and cards without a single entity use the native text
@@ -190,6 +190,7 @@ can still be set in the code editor with
 | Area | `poppins-deck-area-card` (`toggle_domains`, `alert_classes`, `navigation_path`) |
 | Plant status | `poppins-deck-plant-card` (also `sensors:` list for any soil/plant sensors) |
 | Map | `poppins-deck-map-card` (OpenStreetMap tiles; `dark_map`, `zoom`, `tile_url`) |
+| Gas Price | `poppins-deck-gas-price-card` (GasBuddy regular fuel) |
 | Weather Radar | `poppins-deck-radar-card` (Pirate Weather animated radar) |
 
 Not replaced: Conditional (works fine inside `poppins-deck-grid-card`), Energy cards, Badges
@@ -315,6 +316,50 @@ weather_data:
     icon: mdi:weather-sunset-up
     color: amber
 ```
+
+## Gas Price Card
+
+Requires the [GasBuddy integration](https://github.com/firstof9/ha-gasbuddy) and a
+station with a standard Regular Gas price sensor. In the dashboard card picker,
+select **Poppins-Deck · Gas Price**, then select the GasBuddy station. The default
+Sections footprint is 12 columns × 3 rows. Only the regular standard/credit price
+is displayed; cash, deal, other fuel grades and EV data are not included.
+
+- **Price Color** is a single native RGB color picker. The selected color is mixed
+  with white for the price panel and darkened for its graph line; price text stays
+  dark and trend indicators use green/red/neutral.
+- The station name, address, price and confirmation time are obtained from the
+  integration. The optional Name field replaces the station name, not a heading.
+- The logo uses the station picture or logo URL supplied by the integration's
+  attributes or a related logo/image sensor. If no usable logo is exposed, or the
+  image cannot load, a neutral fuel icon is displayed. An optional **Station logo
+  entity** override is available inside Sensor overrides.
+- The graph and percentage change are enabled by default, with 168 hours of
+  history and a 24-hour comparison. Both features can be switched off separately
+  or their time windows changed (1–720 hours). History is requested no more than
+  once every ten minutes; missing data is left blank rather than fabricated.
+- Optional sensor overrides support explicitly selecting the Regular Gas and
+  Last Updated entities. Use the native tap/hold/double-tap action selectors.
+  The price panel opens more-info for the Regular gas sensor by default.
+- The card does not poll GasBuddy directly or install the integration.
+
+Example (normally configured through the visual editor):
+
+```yaml
+type: custom:poppins-deck-gas-price-card
+device_id: YOUR_GASBUDDY_DEVICE_ID
+price_color: [33, 150, 243]
+show_trend: true
+trend_hours: 168
+show_trend_indicator: true
+trend_indicator_baseline_hours: 24
+```
+
+The station discovery, logo handling, price formatting, recorder-response
+handling, color selection and actions were tested with representative GasBuddy
+data fixtures. Home Assistant 2026.12.3 selector validation passed. A live
+GasBuddy account and running Lovelace frontend were not available for end-to-end
+verification.
 
 ## Weather Radar Card
 
@@ -442,6 +487,7 @@ adapt to whatever size you choose:
 | Picture | 12 × 4 | 3 × 2 |
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
+| Gas Price | 12 × 3 | 6 × 2 |
 | Weather Radar | 12 × 7 (adjustable height) | 4 × 5 |
 | Webpage | 12 × 6 | 3 × 2 |
 | Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
