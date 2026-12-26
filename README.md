@@ -579,7 +579,7 @@ Gas Price editor: graph history and price comparison hours support typing, pasti
 
 ## Template Badge
 
-Use **Edit dashboard → Add badge → Poppins-Deck · Template Badge** in the badge area at the top of a view. It uses the same JavaScript resource as the cards. All existing Template Card fields, templates, actions and YAML features also work in this badge. The visual editor additionally provides **Transparent Background**, **Bold Text**, **Badge Width (px)** and **Minimum Badge Height (px)**. Zero width or height means automatic; the existing compact, regular and large Size presets adjust the content scale. Width is limited to the available space. The default radius of 40 produces a fully rounded pill. Width and height are set through the badge editor because badges do not use the Sections card resize grid.
+Use **Edit dashboard → Add badge → Poppins-Deck · Template Badge** in the badge area at the top of a view. It uses the same JavaScript resource as the cards. All existing Template Card fields, templates, actions and YAML features also work in this badge. The visual editor additionally provides **Transparent Background**, **Bold Text**, **Badge Width (px)** and **Minimum Badge Height (px)**, **Primary Text Size (px)** and **Secondary Text Size (px)**. Text sizes default to 13 and 11.5 px respectively, with a range of 8–32 px in 0.5 px steps. The existing Size preset scales them as before. Zero width or height means automatic; the existing compact, regular and large Size presets adjust the content scale. Width is limited to the available space. The default radius of 40 produces a fully rounded pill. Width and height are set through the badge editor because badges do not use the Sections card resize grid.
 
 ```yaml
 badges:
@@ -593,4 +593,6 @@ badges:
     bold_text: false
     badge_width: 0
     badge_height: 0
+    primary_text_size: 13
+    secondary_text_size: 11.5
 ```
