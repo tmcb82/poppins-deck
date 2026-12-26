@@ -575,3 +575,22 @@ entities: [lock.front_door, binary_sensor.front_door]
 - Poppins is © The Poppins Project Authors, SIL Open Font License 1.1.
 
 Gas Price editor: graph history and price comparison hours support typing, pasting, and arrow controls (whole numbers from 1 to 720). Incomplete input is retained while editing; invalid values revert to the last valid value on leaving the field.
+
+
+## Template Badge
+
+Use **Edit dashboard → Add badge → Poppins-Deck · Template Badge** in the badge area at the top of a view. It uses the same JavaScript resource as the cards. All existing Template Card fields, templates, actions and YAML features also work in this badge. The visual editor additionally provides **Transparent Background**, **Bold Text**, **Badge Width (px)** and **Minimum Badge Height (px)**. Zero width or height means automatic; the existing compact, regular and large Size presets adjust the content scale. Width is limited to the available space. The default radius of 40 produces a fully rounded pill. Width and height are set through the badge editor because badges do not use the Sections card resize grid.
+
+```yaml
+badges:
+  - type: custom:poppins-deck-template-badge
+    primary: "{{ states('sensor.temperature') }} °F"
+    secondary: Living room
+    icon: mdi:thermometer
+    color: blue
+    size: regular
+    transparent: false
+    bold_text: false
+    badge_width: 0
+    badge_height: 0
+```
