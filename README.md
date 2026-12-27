@@ -625,15 +625,21 @@ grid_options:
 
 ## Winix Air Purifier
 
-Add **Poppins-Deck · Winix Air Purifier**. This card is separate from the generic Air Purifier card and works with the [Winix integration](https://github.com/iprak/winix). Select the main fan entity; compatible sensors and controls on that same device are detected automatically. Each optional sensor or control has a native selector to override detection and a visibility toggle. Default grid size is 6 columns × 2 rows, expanding for extra enabled and detected data.
+Add **Poppins-Deck · Winix Air Purifier**. This is separate from the generic Air Purifier card and works with the [Winix integration](https://github.com/iprak/winix). The default layout is 12 columns × 2 rows. Select a main fan; available sensors on the same device are discovered automatically. Individual entity overrides and display toggles are available in the native editor.
 
-- Header: power, native Winix air quality rating (Good / Fair / Poor / Very Poor, blue / green / orange / red), remaining filter life.
-- Main row: segmented, slider or compact speed selection, preset mode, and PlasmaWave when the fan reports its state or a switch is selected.
-- Additional data: optional PM2.5, PM1.0, PM10, gas sensor, gas level, CO2, RPM, purification index, ambient brightness, maximum filter life, display brightness, child lock, and custom dropdowns. Features vary by model.
-- Brightness is disabled while the purifier is powered off. The selected speed layout and previously reported mode options stay stable on power-off.
+- Header: purifier icon, name, power, air quality, remaining filter life, VOC value and history graph. The VOC panel uses one native color for its light background, dark graph and text.
+- Numeric air quality: Excellent (blue), Good (green), Fair (orange), Poor (red). The default ascending boundaries (12, 35, 55) are illustrative starting values, not a health standard. Configure the thresholds and direction for the actual sensor units. Native categorical Winix states retain their integration-specific labels and color mapping.
+- VOCs: picks a matching VOC/TVOC sensor first, or a Winix gas sensor if available. A gas sensor may report an uncalibrated relative reading rather than VOC concentration. The display uses the entity's actual value and units. The native editor allows manual entity selection, graph visibility, graph duration (1–720 hours, default 24), and color.
+- Main row: segmented, slider or compact speed controls and preset mode. The selected control layout stays stable when powering off.
+- Optional additional sensors: PM1.0, PM10, gas sensor, gas level, CO2, RPM, purification index, maximum filter life and custom dropdowns. Features vary by model. PM2.5, PlasmaWave, brightness and lock controls and their old settings are removed from this card.
+- An existing dashboard that explicitly saved its grid dimensions may need to be resized once to 12 × 2. Optional extra data can request additional rows.
 
 ```yaml
 type: custom:poppins-deck-winix-air-purifier-card
 entity: fan.winix
 speed_style: segmented
+voc_graph_hours: 24
+grid_options:
+  columns: 12
+  rows: 2
 ```
