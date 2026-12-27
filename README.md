@@ -603,7 +603,7 @@ badges:
 Add **Poppins-Deck · Air Purifier** to a dashboard. Default size: 6 columns × 2 rows; additional dropdowns request extra rows. All controls and display items are editable in the native visual editor.
 
 - Main entity: fan, switch or input_boolean. Optional Power Entity overrides it.
-- Speed Control Style: Segmented, Slider or Compact Selectors. The main fan is used automatically if it supports speed. Optional Speed Entity accepts fan, number, input_number, select or input_select. Native discrete speed options are retained; many discrete options use a dropdown for readability. Numeric speed steps are configurable.
+- Speed Control Style: Segmented, Slider or Compact Selectors. The main fan is used automatically if it supports speed. Optional Speed Entity accepts fan, number, input_number, select or input_select. Native discrete speed options are retained; long segmented controls scroll within the group. The selected control style stays in place when the purifier switches off, with the last known capability data retained. The explicit Hide Controls When Off setting still hides the control row. Numeric speed steps are configurable.
 - Mode: main fan presets or a separate fan/select/input_select entity. Add or remove extra select/input_select entities.
 - Air Quality: optional numeric or categorical sensor. Blue Excellent, green Good, orange Fair, red Poor. Thresholds 12, 35 and 55 are illustrative starting values only; configure them in the sensor's own units, and choose lower or higher is better. Text aliases and rating labels are customizable.
 - Filter Life: select an entity reporting remaining percent (0–100). Missing data is shown as unavailable, never a fabricated reading.
