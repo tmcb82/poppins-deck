@@ -1,6 +1,6 @@
 # Poppins-Deck
 
-31 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+33 modern Home Assistant dashboard cards and a Template Badge, with the original 8" tablet layout and adaptive phone layouts. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -496,9 +496,15 @@ basemap_provider: usgs
 
 Radar feed documentation: https://docs.pirateweather.net/en/latest/API/radar/
 
+## Phones and tablets
+
+The standard tablet and desktop styles, grid defaults, controls, colors and native visual editors are unchanged. Phone portrait and short touch-device landscape layouts use the available card width to wrap text, controls and weather data, rearrange the VOC and gas price panels, and keep charts and maps contained. More room is provided for touch interactions. This does not require a new setting or a new resource URL.
+
+Content-heavy cards (air purifiers, glance, light, thermostat, humidifier, media, alarm, clock and gas price) request automatic row height on phones when no fixed row count has been saved. In Sections, a previously saved explicit row count continues to take precedence. If a phone card has too little height, use automatic height or increase its rows in Home Assistant's layout editor; internally scrollable cards keep their controls accessible. The native dashboard layout determines placement, order and column widths. Other cards retain their existing sizing behavior.
+
 ## Sections grid sizes
 
-Each card reports a default size to the sections layout (12 columns per section, rows
+On tablets and desktops, each card reports a default size to the sections layout (12 columns per section, rows
 of 56 px) and can be resized in the dashboard editor down to the minimum shown. Cards
 adapt to whatever size you choose:
 
