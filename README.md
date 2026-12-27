@@ -1,6 +1,6 @@
 # Poppins-Deck
 
-30 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
+31 modern Home Assistant dashboard cards, sized for an 8" tablet. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -28,7 +28,7 @@ using the embedded Poppins font. No global theme styling is changed.
 
 ## Name field
 
-All 30 card editors have a native Home Assistant **Name** field. On Home Assistant
+All 31 card editors have a native Home Assistant **Name** field. On Home Assistant
 2026.4 or newer, cards with a single entity use the native entity-name selector,
 including custom text and entity, device, area and floor name components.
 Older Home Assistant versions and cards without a single entity use the native text
@@ -620,4 +620,20 @@ show_mode: true
 grid_options:
   columns: 6
   rows: 2
+```
+
+
+## Winix Air Purifier
+
+Add **Poppins-Deck · Winix Air Purifier**. This card is separate from the generic Air Purifier card and works with the [Winix integration](https://github.com/iprak/winix). Select the main fan entity; compatible sensors and controls on that same device are detected automatically. Each optional sensor or control has a native selector to override detection and a visibility toggle. Default grid size is 6 columns × 2 rows, expanding for extra enabled and detected data.
+
+- Header: power, native Winix air quality rating (Good / Fair / Poor / Very Poor, blue / green / orange / red), remaining filter life.
+- Main row: segmented, slider or compact speed selection, preset mode, and PlasmaWave when the fan reports its state or a switch is selected.
+- Additional data: optional PM2.5, PM1.0, PM10, gas sensor, gas level, CO2, RPM, purification index, ambient brightness, maximum filter life, display brightness, child lock, and custom dropdowns. Features vary by model.
+- Brightness is disabled while the purifier is powered off. The selected speed layout and previously reported mode options stay stable on power-off.
+
+```yaml
+type: custom:poppins-deck-winix-air-purifier-card
+entity: fan.winix
+speed_style: segmented
 ```
