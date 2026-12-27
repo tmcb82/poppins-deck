@@ -670,7 +670,7 @@ finds it on the same registered device. The optional filter entity is for a sens
 reporting remaining life from 0–100%; unavailable readings display a dash.
 Speed controls use the native percentage step and GoveeLife's discrete speed
 mapping (for example, 33%, 66%, 100% for three speeds). Preset/work modes are read
-from the fan's actual preset_modes list, not hard-coded. When a model has no
+from the fan's actual preset_modes list, not hard-coded. The mode named gearMode is displayed as Presets. In that mode, segmented speeds 1, 2 and 3 are labeled Sleep, I and II respectively; the device's original mode and speed service values are preserved. Additional speeds retain their original numbering. When a model has no
 supported speed or modes those controls are omitted; when powered off, known
 controls stay in the chosen layout. A missing capability while off may temporarily
 disable that control until the device reports it again. Changing a speed can turn
