@@ -1,6 +1,6 @@
 # Poppins-Deck
 
-33 modern Home Assistant dashboard cards and a Template Badge, with the original 8" tablet layout and adaptive phone layouts. One file, no dependencies,
+34 modern Home Assistant dashboard cards and a Template Badge, with the original 8" tablet layout and adaptive phone layouts. One file, no dependencies,
 Poppins is embedded (no internet needed for the font). Every card has a visual editor and
 the same appearance options. By default each card keeps its own colors (light color, weather
 condition, thermostat mode, theme accent).
@@ -500,7 +500,7 @@ Radar feed documentation: https://docs.pirateweather.net/en/latest/API/radar/
 
 The standard tablet and desktop styles, grid defaults, controls, colors and native visual editors are unchanged. Phone portrait and short touch-device landscape layouts use the available card width to wrap text, controls and weather data, rearrange the VOC and gas price panels, and keep charts and maps contained. More room is provided for touch interactions. This does not require a new setting or a new resource URL.
 
-Content-heavy cards (air purifiers, glance, light, thermostat, humidifier, media, alarm, clock and gas price) request automatic row height on phones when no fixed row count has been saved. In Sections, a previously saved explicit row count continues to take precedence. If a phone card has too little height, use automatic height or increase its rows in Home Assistant's layout editor; internally scrollable cards keep their controls accessible. The native dashboard layout determines placement, order and column widths. Other cards retain their existing sizing behavior.
+Content-heavy cards (including Govee, Winix and generic air purifiers, glance, light, thermostat, humidifier, media, alarm, clock and gas price) request automatic row height on phones when no fixed row count has been saved. In Sections, a previously saved explicit row count continues to take precedence. If a phone card has too little height, use automatic height or increase its rows in Home Assistant's layout editor; internally scrollable cards keep their controls accessible. The native dashboard layout determines placement, order and column widths. Other cards retain their existing sizing behavior.
 
 ## Sections grid sizes
 
@@ -540,6 +540,7 @@ adapt to whatever size you choose:
 | Area | 12 × 3 | 4 × 2 |
 | Map | 12 × 5 | 4 × 2 |
 | Gas Price | 12 × 2 | 6 × 2 |
+| Govee Air Purifier | 12 × 2 | 6 × 2 |
 | Weather Radar | 12 × 7 (adjustable height) | 4 × 5 |
 | Webpage | 12 × 6 | 3 × 2 |
 | Entities, Calendar, To-do, Logbook, Markdown, Plant | 12 × auto | 3 to 4 × 1 to 3 |
@@ -648,4 +649,39 @@ voc_graph_hours: 24
 grid_options:
   columns: 12
   rows: 2
+```
+
+## Govee Air Purifier
+
+Add **Poppins-Deck · Govee Air Purifier** after installing and configuring the
+[GoveeLife integration](https://github.com/disforw/goveelife). Select a GoveeLife
+fan entity representing an air purifier. The card uses only Home Assistant entity
+states and standard fan services; no additional API keys or cloud polling are required
+by Poppins-Deck itself.
+
+The native visual editor offers name, icon, State Color, power visibility, remaining
+filter-life visibility and optional entity override, filter label, speed visibility and
+style (Segmented, Slider or Compact Selectors), operating mode visibility, dividers,
+and standard appearance and actions. Air quality, history charts, nightlights and
+other brand-specific options are excluded.
+
+If the GoveeLife purifier exposes a filterLifeTime sensor, the card automatically
+finds it on the same registered device. The optional filter entity is for a sensor
+reporting remaining life from 0–100%; unavailable readings display a dash.
+Speed controls use the native percentage step and GoveeLife's discrete speed
+mapping (for example, 33%, 66%, 100% for three speeds). Preset/work modes are read
+from the fan's actual preset_modes list, not hard-coded. When a model has no
+supported speed or modes those controls are omitted; when powered off, known
+controls stay in the chosen layout. A missing capability while off may temporarily
+disable that control until the device reports it again. Changing a speed can turn
+the purifier on through GoveeLife.
+
+The tablet default is 12 columns × 2 rows, with a 6-column minimum. Narrow phones
+can request auto height and wrap controls; any manually saved grid rows retain
+Home Assistant's normal precedence.
+
+```yaml
+type: custom:poppins-deck-govee-air-purifier-card
+entity: fan.govee_air_purifier
+speed_style: segmented
 ```
