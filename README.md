@@ -188,6 +188,16 @@ dividers. Overrides are stored as `name`, `color` and `icon` in the existing
 `entities` list. The underlying entity itself is unchanged. Show Header Toggle
 is no longer in visual settings; existing `show_header_toggle` YAML is honored.
 
+## Glance — individual names and state colors
+
+Select entities in the Glance Card visual editor, then use **Entity Names** directly
+below the Entities picker to set each Entity Row's display name and native State
+Color. A fixed color applies to both the icon and its matching tinted background,
+including inactive states and passive sensors. Select State to restore the original
+card color behavior, or clear the name to restore the entity's default display name.
+Existing per-entity icons and actions, grid sizing and visibility options are retained.
+These overrides are saved in the existing `entities` list, not on the entities themselves.
+
 ## Options every card shares
 
 | Option | What it does |
@@ -198,7 +208,7 @@ is no longer in visual settings; existing `show_header_toggle` YAML is honored.
 | `radius` | Corner radius in px (default 24) |
 | `tap_action` / `hold_action` / `double_tap_action` | Standard HA actions. Default: toggle for switchable things, more-info otherwise; hold opens more-info |
 
-The editor shows all of these under *Appearance* and *Actions*. Per-row icons and other row-specific settings, and names in Glance/Picture cards,
+The editor shows all of these under *Appearance* and *Actions*. Per-row icons and other row-specific settings, and names in Picture cards,
 can still be set in the code editor with
 `- entity: light.x` / `name:` / `icon:`.
 
