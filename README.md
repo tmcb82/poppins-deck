@@ -198,6 +198,11 @@ card color behavior, or clear the name to restore the entity's default display n
 Existing per-entity icons and actions, grid sizing and visibility options are retained.
 These overrides are saved in the existing `entities` list, not on the entities themselves.
 
+Use **Entity Name Font Size (px)** and **Display Value Font Size (px)** to adjust
+the name and state/value text independently for all entities on that Glance card.
+Both native sliders range from 8 to 32 px (0.5 px increments) and retain the
+existing responsive scaling. Defaults are 15 px and 16 px respectively.
+
 ## Options every card shares
 
 | Option | What it does |
