@@ -62,23 +62,26 @@ color: green
 keep_state_color_always: false
 ```
 
-## Tile — optional action pill
+## Tile and Template — optional action pill
 
-Enable **Show Action Button** in the Tile visual editor to display a small state-tinted
+Enable **Show Action Button** in the Tile or Template visual editor to display a small state-tinted
 pill at the right of the entity name. Set **Button Label** (default: Details), **Button Color** (native color picker; State retains
 the original card tint), and **Button Action**:
 
 - **More Info** — open the selected Button Entity (including a different sensor).
-  Without a target, use the Tile entity.
+  Without a target, use the card entity (if configured).
 - **Navigate** — select a dashboard or view using the native Navigation Path picker.
 - **Perform Action** — select a Home Assistant action, its target and data, with the
   native action editor. Confirmation is supported.
-- **Toggle** — toggle a selected entity or the Tile entity.
+- **Toggle** — toggle a selected entity or the card entity.
 
-The button is off by default and does not change the Tile's usual tap, hold, or
+The button is off by default and does not change the card's usual tap, hold, or
 double-tap actions. Hidden settings are retained when switching actions or disabling
 the pill. The pill fits narrow layouts without horizontal scrolling; long labels
-truncate and the complete label is accessible on the button.
+truncate and the complete label is accessible on the button. On the Template card,
+the pill appears beside the title in horizontal layouts or below the text in vertical
+and very narrow layouts. Inline features wrap beneath the main row on narrow cards.
+The Template Badge is unchanged.
 
 Example:
 
