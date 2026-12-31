@@ -223,7 +223,7 @@ can still be set in the code editor with
 | Home Assistant card | Poppins-Deck card |
 | --- | --- |
 | Mushroom Template card | `poppins-deck-template-card` (all Mushroom Template options, drawn like the Tile card, see below) |
-| Tile | `poppins-deck-tile-card` (adds a brightness / position / volume slider) |
+| Tile | `poppins-deck-tile-card` (adds a brightness / position / volume slider; adjustable top/bottom padding in Appearance) |
 | Button | `poppins-deck-button-card` |
 | Entity | `poppins-deck-entity-card` |
 | Sensor | `poppins-deck-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
@@ -287,6 +287,7 @@ badge_color: orange
 | `layout` | `default`, `horizontal` or `vertical` (legacy), or `vertical: true` |
 | `multiline_secondary` | Let the secondary text wrap instead of cutting it off |
 | `fill_container` | Stretch to the grid cell (on by default here, so it fits sections like the Tile card) |
+| `padding_top`, `padding_bottom` | Independent Top Padding and Bottom Padding (0–16 px at regular scale). Default 16 preserves original spacing. Narrow phone layouts cap padding at their existing responsive limits. Also available on Tile Card (not Template Badge). |
 | `features`, `features_position` | Home Assistant card features (for example `light-brightness`), `bottom` or `inline`. YAML only. Needs a Home Assistant that has card features |
 | `entity_id` | Extra entities whose changes should refresh the templates |
 | `tap_action`, `hold_action`, `double_tap_action` | Card actions. Default tap opens the entity's details |
@@ -527,6 +528,7 @@ adapt to whatever size you choose:
 * **Scale to fit** (tile, button, entity, sensor, gauge, glance, light, thermostat,
   humidifier, media, alarm, clock): text, buttons and spacing scale up or down
   to fill the cell. Scaling is limited so touch targets stay usable.
+* **Template and Tile padding:** under Appearance, reduce Top Padding and/or Bottom Padding from 16 to 0 px. Sections retain the normal default and manually chosen grid rows; reduce rows in the Layout tab if you want a shorter card. Custom padding uses natural height in Masonry and auto-row Sections; a very short fixed slot fits or scrolls content inside its bounds. Icon badges retain a small top inset to avoid clipping.
 * **Fill and scroll** (entities, calendar, to-do, logbook, markdown, plant):
   the list grows to the cell and scrolls inside it when there is more content.
   Height `auto` (the default) shows everything.
