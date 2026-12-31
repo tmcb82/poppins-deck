@@ -528,7 +528,7 @@ adapt to whatever size you choose:
 * **Scale to fit** (tile, button, entity, sensor, gauge, glance, light, thermostat,
   humidifier, media, alarm, clock): text, buttons and spacing scale up or down
   to fill the cell. Scaling is limited so touch targets stay usable.
-* **Template and Tile padding:** under Appearance, reduce Top Padding and/or Bottom Padding from 16 to 0 px. Sections retain the normal default and manually chosen grid rows; reduce rows in the Layout tab if you want a shorter card. Custom padding uses natural height in Masonry and auto-row Sections; a very short fixed slot fits or scrolls content inside its bounds. Icon badges retain a small top inset to avoid clipping.
+* **Template and Tile padding:** under Appearance, reduce Top Padding and/or Bottom Padding from 16 to 0 px. Reducing padding shortens the visible card without changing the icon or text scale for the same layout. Masonry and auto-row Sections use natural height. Fixed-row Sections retain their grid allocation, so there may be unused space beneath the shorter card; adjust the rows in the Layout tab if desired. Very short fixed slots scroll content inside their bounds. Icon badges retain a small top inset to avoid clipping.
 * **Fill and scroll** (entities, calendar, to-do, logbook, markdown, plant):
   the list grows to the cell and scrolls inside it when there is more content.
   Height `auto` (the default) shows everything.
