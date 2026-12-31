@@ -65,8 +65,8 @@ keep_state_color_always: false
 ## Tile — optional action pill
 
 Enable **Show Action Button** in the Tile visual editor to display a small state-tinted
-pill at the right of the entity name. Set **Button Label** (default: Details) and
-**Button Action**:
+pill at the right of the entity name. Set **Button Label** (default: Details), **Button Color** (native color picker; State retains
+the original card tint), and **Button Action**:
 
 - **More Info** — open the selected Button Entity (including a different sensor).
   Without a target, use the Tile entity.
@@ -87,6 +87,7 @@ type: custom:poppins-deck-tile-card
 entity: sensor.living_room_temperature
 show_action_button: true
 action_button_label: Climate
+action_button_color: blue
 action_button_mode: navigate
 action_button_path: /dashboard-tablet/climate
 ```
