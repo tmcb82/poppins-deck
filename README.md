@@ -238,7 +238,7 @@ can still be set in the code editor with
 | Media control | `poppins-deck-media-card` |
 | Alarm panel | `poppins-deck-alarm-card` (`modes`). When the panel needs a code, Arm and Disarm open the card's own popup: a ten-key pad for numeric codes, and the tablet keyboard never opens by itself (a text code gets a field you tap to type in) |
 | Weather forecast | `poppins-deck-weather-card` (`forecast_type`, `forecast_count`, `weather_data`) |
-| Clock | `poppins-deck-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up |
+| Clock | `poppins-deck-clock-card` (`format`, `show_seconds`, `timezone`, `greeting`, `align`, `show_weather`). With `align: left` and `show_weather: true` the current weather sits on the right side of the clock (`weather_entity` picks which one; default is your first weather entity). The option is greyed out in the editor when no weather integration is set up. **Weather Tap Action** opens More Info by default, or choose Navigate and use the native Navigation Path selector (`weather_tap_action: navigate`, `weather_navigation_path: /dashboard-name/view`). The tap settings apply only to the weather section; the destination is retained when the action is switched back to More Info. An invalid or missing path falls back to More Info |
 | History graph | `poppins-deck-history-card` |
 | Statistics graph | `poppins-deck-statistics-graph-card` (native visual editor, long-term statistics) |
 | Statistic | `poppins-deck-statistic-card` (`stat_type`, `period`) |
