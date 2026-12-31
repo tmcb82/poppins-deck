@@ -62,6 +62,35 @@ color: green
 keep_state_color_always: false
 ```
 
+## Tile — optional action pill
+
+Enable **Show Action Button** in the Tile visual editor to display a small state-tinted
+pill at the right of the entity name. Set **Button Label** (default: Details) and
+**Button Action**:
+
+- **More Info** — open the selected Button Entity (including a different sensor).
+  Without a target, use the Tile entity.
+- **Navigate** — select a dashboard or view using the native Navigation Path picker.
+- **Perform Action** — select a Home Assistant action, its target and data, with the
+  native action editor. Confirmation is supported.
+- **Toggle** — toggle a selected entity or the Tile entity.
+
+The button is off by default and does not change the Tile's usual tap, hold, or
+double-tap actions. Hidden settings are retained when switching actions or disabling
+the pill. The pill fits narrow layouts without horizontal scrolling; long labels
+truncate and the complete label is accessible on the button.
+
+Example:
+
+```yaml
+type: custom:poppins-deck-tile-card
+entity: sensor.living_room_temperature
+show_action_button: true
+action_button_label: Climate
+action_button_mode: navigate
+action_button_path: /dashboard-tablet/climate
+```
+
 ## Alarm modes
 
 The Alarm Card defaults to **Home** and **Away** selected in the native mode
@@ -223,7 +252,7 @@ can still be set in the code editor with
 | Home Assistant card | Poppins-Deck card |
 | --- | --- |
 | Mushroom Template card | `poppins-deck-template-card` (all Mushroom Template options, drawn like the Tile card, see below) |
-| Tile | `poppins-deck-tile-card` (adds a brightness / position / volume slider; adjustable top/bottom padding in Appearance) |
+| Tile | `poppins-deck-tile-card` (adds a brightness / position / volume slider; optional action pill; adjustable top/bottom padding in Appearance) |
 | Button | `poppins-deck-button-card` |
 | Entity | `poppins-deck-entity-card` |
 | Sensor | `poppins-deck-sensor-card` (value + smooth history graph, `hours`, `graph: area/line`) |
